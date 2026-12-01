@@ -1639,7 +1639,7 @@ private lemma piFin_le {n : ℕ} (hn : 4 ≤ n) :
     have h1 : (Real.sqrt n) ^ P2.card ≤ ∏ p ∈ P2, (p : ℝ) := by
       calc
         (Real.sqrt n) ^ P2.card = ∏ _p ∈ P2, Real.sqrt n := by rw [prod_const]
-        _ ≤ ∏ p ∈ P2, (p : ℝ) := prod_le_prod (fun _ _ ↦ Real.sqrt_nonneg n) fun p hp ↦
+        _ ≤ ∏ p ∈ P2, (p : ℝ) := prod_le_prod₀ (fun _ _ ↦ Real.sqrt_nonneg n) fun p hp ↦
             hk1_gt.le.trans (Nat.cast_le.mpr (mem_Icc.mp (mem_filter.mp hp).1).1)
     have h2 : ∏ p ∈ P2, p ≤ 4 ^ n := by
       have hsub : P2 ⊆ (range (n + 1)).filter Nat.Prime := fun p hp ↦ by
@@ -2304,7 +2304,7 @@ private lemma tagLevel_invariant :
           have hexp1 : ∏ γ ∈ Tlt, (1 + (qprev w γ : ℝ) ^ (-(3 / 4 : ℝ))) ≤
               Real.exp (∑ γ ∈ Tlt, (qprev w γ : ℝ) ^ (-(3 / 4 : ℝ))) := by
             rw [Real.exp_sum]
-            refine prod_le_prod (fun γ _ ↦ by positivity) fun γ _ ↦ ?_
+            refine prod_le_prod₀ (fun γ _ ↦ by positivity) fun γ _ ↦ ?_
             linarith [Real.add_one_le_exp ((qprev w γ : ℝ) ^ (-(3 / 4 : ℝ)))]
           have hpair_lt : (Icc 1 (w - 1) : Set ℕ).PairwiseDisjoint Tset :=
             hpair_disj.subset (coe_subset.mpr (Icc_subset_Icc_right (by omega)))
