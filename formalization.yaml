@@ -1,0 +1,129 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Proof of Erdős Problem #892 (Part ii): Primitive Majorants of Integer Sequences Without Nontrivial Greatest Common Divisors"
+  description: >-
+    Unconditional Lean 4 proof of Erdős Problem #892, Part ii
+    (Erdős–Sárközy–Szemerédi 1970, p. 42; Erdős 1980, p. 101; 1998), with
+    companion LaTeX manuscript in paper/erdos_892.tex. Proves that every
+    strictly increasing sequence b of positive integers with no nontrivial
+    relation gcd(b_i, b_j) = b_k (equivalently gcd(b_i, b_j) != b_k for all
+    pairwise distinct i, j, k) admits a strictly increasing primitive sequence a
+    with 1 < a_n and a_n <= 16384 * b_n for every n, with universal constant 16384
+    independent of b.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.NT", "math.CO"]
+  msc2020: ["11B83", "11A05", "05D05"]
+
+sources:
+  - title: "Primitive Majorants of Integer Sequences Without Nontrivial Greatest Common Divisors"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/erdos_892.tex"
+    relationship: "other"
+    note: "Original proof first presented here together with its standalone LaTeX exposition (paper/erdos_892.tex, paper/erdos_892.pdf)."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Erdős Problem #892"
+    contributors:
+      - name: "Thomas F. Bloom"
+        role: "editor"
+      - name: "Paul Erdős"
+        role: "problem-proposer"
+      - name: "András Sárközy"
+        role: "problem-proposer"
+      - name: "Endre Szemerédi"
+        role: "problem-proposer"
+    id: "https://www.erdosproblems.com/892"
+    type: "web post"
+    location: "https://www.erdosproblems.com/892"
+    relationship: "background"
+    note: "Problem catalogue entry summarizing Erdős–Sárközy–Szemerédi (1967, 1968, 1970) and Erdős (1980, p. 101)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+  - title: "On divisibility properties of sequences of integers"
+    authors:
+      - "Paul Erdős"
+      - "András Sárközy"
+      - "Endre Szemerédi"
+    type: "article"
+    location: "Number Theory (Colloq., János Bolyai Math. Soc., Debrecen, 1968), North-Holland, Amsterdam, 1970, pp. 35-49"
+    relationship: "background"
+    note: "Original source posing the gcd-free sufficient-condition question (Part ii, pp. 41-42)."
+    license: "unknown"
+    author_endorsement: "not-contacted"
+
+related_formalizations:
+  - id: "https://github.com/google-deepmind/formal-conjectures/pull/8805"
+    relationship: "independent"
+    note: "Open statement-only PR in google-deepmind/formal-conjectures whose definitions (IsPrimitiveSeq, HasPrimitiveBelow, NoGcdSolution) and theorem statement (erdos_892.parts.ii) match verbatim."
+
+status:
+  scope: >-
+    Complete unconditional proof of Erdős Problem #892 (Part ii) together with
+    the strengthened universal constant C = 16384 and equivalences among the
+    non-divisibility, pairwise-distinct-index, and ordered-index formulations of
+    the gcd-free hypothesis. The general necessary-and-sufficient characterization
+    problem (Part i) and its prescribed-dyadic-scale analogue remain open.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms: ["propext", "Classical.choice", "Quot.sound"]
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system generating the mathematical proof, Lean 4 formalization, independent statement/axiom verification, and companion LaTeX paper, with Lean 4 kernel checking against Mathlib."
+      cost:
+        wall_time: "approximately 3 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from erdosproblems.com/892 and Formal Conjectures open PR #8805; proof discovered, formalized in Lean 4 without sorry or non-standard axioms, and audited independently."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered the F_2 greedy divisibility basis and 5-adic shadow compression proof, wrote the complete Lean 4 formalization in Erdos892.lean, and prepared paper/erdos_892.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via Lean 4 kernel and lake comparator (zero sorry, zero maxHeartbeats overrides, strictly standard axioms propext, Classical.choice, Quot.sound), definition-by-definition audit against erdosproblems.com/892, Erdős–Sárközy–Szemerédi (1970), Erdős (1980), and Formal Conjectures PR #8805, plus programmatic alignment check against paper/erdos_892.tex."
+
+alignment:
+  namespace: "Erdos892"
+  statements:
+    - source: "Erdős Problem #892, Part ii (Erdős–Sárközy–Szemerédi 1970, p. 42; Erdős 1980, p. 101)"
+      lean: "Erdos892.erdos_892.parts.ii"
+      module: "Erdos892"
+      status: "proved"
+      note: "Exact match (c = 16385 gives strict inequality a_n < c * b_n for all n)."
+    - source: "Theorem 1.1 (paper/erdos_892.tex); universal constant C = 16384"
+      lean: "Erdos892.erdos_892_part2_uniform"
+      module: "Erdos892"
+      status: "proved"
+      note: "Proves uniform bound a_n <= 16384 * b_n and 1 < a_n independent of the sequence b."
+    - source: "Corollary 1.2 (paper/erdos_892.tex); pairwise-distinct-index (quasi-primitive) form"
+      lean: "Erdos892.erdos_892_part2_quasi_primitive"
+      module: "Erdos892"
+      status: "proved"
+      note: "Handles the formulation gcd(b_i, b_j) != b_r for all pairwise distinct i, j, r."
+    - source: "Lemma 2.1 (paper/erdos_892.tex); equivalence of gcd-free formulations"
+      lean: "Erdos892.noNontrivialGcd_iff_pairwise_ne"
+      module: "Erdos892"
+      status: "proved"
+      note: "Uses only propext and Quot.sound."
+
+acknowledgements: "Built with Lean 4 and Mathlib by the mathlib community. Problem statement sourced from Thomas Bloom's Erdős Problems website and Google DeepMind's Formal Conjectures repository."

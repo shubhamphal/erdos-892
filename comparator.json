@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Erdos892.erdos_892.parts.ii",
+    "Erdos892.erdos_892_part2_uniform",
+    "Erdos892.erdos_892_part2_quasi_primitive",
+    "Erdos892.noNontrivialGcd_iff_pairwise_ne"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

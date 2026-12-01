@@ -1,0 +1,826 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[dvipsnames]{xcolor}
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=MidnightBlue,urlcolor=MidnightBlue,
+  pdftitle={Primitive Majorants of Integer Sequences Without Nontrivial Greatest Common Divisors},
+  pdfsubject={Erdos Problem 892 (Part ii)}]{hyperref}
+
+\setlength{\textwidth}{6.1in}
+\setlength{\textheight}{8.5in}
+\calclayout
+
+\numberwithin{equation}{section}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\1}{\mathbf{1}}
+\DeclareMathOperator{\lcm}{lcm}
+\DeclareMathOperator{\pf}{pf}
+\DeclareMathOperator{\depth}{depth}
+\DeclareMathOperator{\spn}{span}
+\DeclareMathOperator{\res}{res}
+\DeclareMathOperator{\wt}{wt}
+\DeclareMathOperator{\Tag}{Tag}
+
+\definecolor{formalgray}{HTML}{4F5B66}
+\makeatletter
+\newcommand{\lcode}[1]{\texttt{\@lcode#1\@nil}}
+\def\@lcode#1{%
+  \ifx#1\@nil\else
+    \ifx#1.\string.\penalty\z@
+    \else\ifx#1\_\string_\penalty\z@
+    \else#1\fi\fi
+    \expandafter\@lcode
+  \fi}
+\makeatother
+\newcommand{\formalref}[1]{%
+  \leavevmode\par\nobreak\vskip 2pt\noindent
+  {\footnotesize\raggedright\color{formalgray}\textup{[Lean~4: #1]}\par}%
+  \nobreak\vskip 3pt\noindent\ignorespaces}
+\newcommand{\leandecl}[2]{\lcode{#1}~\textup{(l.~#2)}}
+
+\title[Primitive Majorants of Meet-Free Integer Sequences]{Primitive Majorants of Integer Sequences Without Nontrivial Greatest Common Divisors}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\date{December 2026}
+
+\subjclass[2020]{Primary 11B83; Secondary 05D05, 11A05, 11N05, 68V20}
+\keywords{Primitive sequences, meet-free sequences, quasi-primitive sequences, Erd\H{o}s Problem \#892, divisibility poset, Chebyshev bounds, formal verification, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+A strictly increasing sequence $a_0 < a_1 < \cdots$ of positive integers is \emph{primitive} if $a_i \nmid a_j$ for all $i \neq j$. In 1970, Erd\H{o}s, S\'ark\"ozy, and Szemer\'edi asked (a problem reiterated by Erd\H{o}s in 1980 and 1998, and listed as Erd\H{o}s Problem \#892, Part~ii) whether every strictly increasing sequence $b_0 < b_1 < \cdots$ of positive integers having no nontrivial solution to $\gcd(b_i, b_j) = b_k$---meaning that $\gcd(b_i, b_j) \neq b_k$ whenever $b_i \nmid b_j$ and $b_j \nmid b_i$, or equivalently whenever $i, j, k$ are pairwise distinct---admits a primitive sequence $(a_n)$ and a constant $C > 0$ such that $a_n \le C b_n$ for all $n$.
+
+We answer this question in the affirmative, and show moreover that $C$ may be taken to be the absolute constant $C = 16{,}384 = 2^{14}$, independent of $(b_n)$, with $a_n \ge 2$ for every $n$ (even when $b_0 = 1$). The proof is completely elementary and combines: (i) a nested greedy $\F_2$-linear basis of suffix divisibility indicators together with a mod-$2$ inclusion--exclusion diagonal indicator and $5$-adic scale partitioning on finite $5$-rough squarefree meet-free sets; (ii) a canonical triple factorization into $\{2, 3\}$-smooth, $5$-rough squarefull, and $5$-rough squarefree parts whose universal index weights have uniformly bounded $(-3/4)$-moment; and (iii) a recursive one-step squarefree prime-tag injection driven by an elementary Chebyshev bound on primes in $(n, 16n]$, followed by sorting and finite pigeonhole compactness. As immediate corollaries, one recovers the reciprocal-sum theorems of Erd\H{o}s, S\'ark\"ozy, and Szemer\'edi (1967, 1969) for such sequences directly from the classical theorems for primitive sequences. All results have been formally verified in Lean~4 against Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+A set or strictly increasing sequence $a_0 < a_1 < \cdots$ of positive integers is called \emph{primitive} if no term divides any other, that is, $a_i \nmid a_j$ whenever $i \neq j$. Two foundational results of 1935 govern the global sparseness of primitive sequences: Erd\H{o}s~\cite{Er35} proved that $\sum_{a_n \ge 2} \frac{1}{a_n \log a_n}$ converges and is bounded above by an absolute constant, while Behrend~\cite{Be35} proved that $\sum_{a_n < x} \frac{1}{a_n} \ll \frac{\log x}{\sqrt{\log\log x}}$ uniformly for $x \ge 3$, a bound later sharpened for every fixed infinite primitive sequence to
+\[
+  \sum_{a_n < x} \frac{1}{a_n} = o\!\left(\frac{\log x}{\sqrt{\log\log x}}\right) \qquad (x \to \infty)
+\]
+by Erd\H{o}s, S\'ark\"ozy, and Szemer\'edi~\cite{ESS67}. (Here and throughout, $\log$ denotes the natural logarithm.)
+
+In a 1970 paper on divisibility properties of integer sequences, Erd\H{o}s, S\'ark\"ozy, and Szemer\'edi~\cite[pp.~37--38]{ESS70} raised the general \emph{primitive majorant} (or primitive domination) problem: given a strictly increasing sequence $1 \le b_0 < b_1 < \cdots$ of positive integers, find necessary and sufficient conditions for the existence of a primitive sequence $a_0 < a_1 < \cdots$ and a constant $c > 0$ satisfying $a_n < c b_n$ for all $n$. By the theorems of~\cite{Er35} and~\cite{ESS67}, the two reciprocal-sum bounds
+\begin{equation}\label{eq:ess-nec}
+  \sum_{b_n \ge 2} \frac{1}{b_n \log b_n} < \infty
+  \qquad\text{and}\qquad
+  \sum_{b_n < x} \frac{1}{b_n} = o\!\left(\frac{\log x}{\sqrt{\log\log x}}\right)
+\end{equation}
+are necessary~\cite[p.~37, eq.~(6)]{ESS70}, though not sufficient in general, and the authors remarked that it is unclear whether a simple characterization exists~\cite[p.~38]{ESS70}. The question was restated by Erd\H{o}s in~\cite[p.~101]{Er80} (together with a companion question characterizing those sequences $n_1 < n_2 < \cdots$ for which some primitive set $A$ satisfies $|A \cap [1, 2^{n_i}]| > c\,2^{n_i}$ for all $i$) and in~\cite{Er98}, and forms Erd\H{o}s Problem~\#892 in Bloom's database~\cite{Blo892}; see also S\'ark\"ozy~\cite{Sa01} and the \emph{Formal Conjectures} benchmark~\cite{FC26}. Related aspects of the counting functions and gap structure of primitive sets---including a solution of the general domination question restricted to smoothly growing sequences---were investigated by Ahlswede, Khachatrian, and S\'ark\"ozy~\cite{AKS99}, Martin and Pomerance~\cite{MP11}, and McNew~\cite{McN20}.
+
+A particularly natural class of sequences satisfying both conditions in~\eqref{eq:ess-nec} consists of strictly increasing sequences $1 \le b_0 < b_1 < \cdots$ without nontrivial solutions to
+\begin{equation}\label{eq:gcd-eq}
+  \gcd(b_i, b_j) = b_k.
+\end{equation}
+Following~\cite[p.~41]{ESS70}, a solution to~\eqref{eq:gcd-eq} is nontrivial when $b_i \nmid b_j$ and $b_j \nmid b_i$; for strictly increasing positive sequences this condition is equivalent to forbidding $\gcd(b_i, b_j) = b_k$ whenever $i, j, k$ are pairwise distinct, and also whenever $k < i < j$ (Proposition~\ref{prop:equiv}). We call a set $B \subseteq \N_{\ge 1}$ \emph{meet-free} if $\gcd(x, y) \notin B$ for all $x, y \in B$ with $x \nmid y$ and $y \nmid x$; in the literature (beginning with Erd\H{o}s and Zhang~\cite{EZ93}; see also~\cite{LMR24, La25}), meet-free sequences are also called \emph{quasi-primitive}. Every primitive sequence is meet-free, as is any divisibility chain such as $b_n = 2^n$ (or the set of all prime powers), whereas the full sequence $b_n = n + 2$ fails because $\gcd(4, 6) = 2$. In earlier work, Erd\H{o}s, S\'ark\"ozy, and Szemer\'edi had proved directly that every meet-free sequence satisfies both estimates in~\eqref{eq:ess-nec}: uniform convergence of $\sum_{b_n \ge 2} \frac{1}{b_n \log b_n}$ in~\cite{ESS67b}, and $\sum_{b_n < x} \frac{1}{b_n} = o\bigl(\log x / \sqrt{\log\log x}\bigr)$ in~\cite{ESS69}. Motivated by this parallel with primitive sequences, they asked~\cite[p.~42]{ESS70} (Part~ii of Erd\H{o}s Problem~\#892; see also~\cite[p.~101]{Er80}, \cite{Er98}, \cite{Blo892}):
+\begin{quote}
+\emph{Let $b_0 < b_1 < \cdots$ be a strictly increasing sequence of positive integers with no nontrivial solution to $\gcd(b_i, b_j) = b_k$. Does there always exist a primitive sequence $a_0 < a_1 < \cdots$ and a constant $c > 0$ satisfying $a_n < c b_n$ for every $n$?}
+\end{quote}
+
+\subsection{Main results and consequences}\label{subsec:results}
+
+We resolve this problem affirmatively. Moreover, the constant $c$ does not need to depend on the sequence $(b_n)$: the single absolute constant $C = 16{,}384 = 2^{14}$ works for every meet-free sequence.
+
+\begin{theorem}[Uniform primitive majorants for meet-free sequences]\label{thm:main}
+\formalref{\leandecl{Erdos892.erdos\_892\_part2\_uniform}{2778}, \leandecl{Erdos892.erdos\_892.parts.ii}{2842}, \leandecl{Erdos892.erdos\_892\_part2}{2853}, \leandecl{Erdos892.erdos\_892\_part2\_real}{2863}}
+Let $1 \le b_0 < b_1 < \cdots$ be a strictly increasing sequence of positive integers such that $\gcd(b_i, b_j) \neq b_k$ for all $i, j, k \in \N$ with $b_i \nmid b_j$ and $b_j \nmid b_i$. Then there exists a strictly increasing primitive sequence $2 \le a_0 < a_1 < \cdots$ such that
+\begin{equation}\label{eq:main-bound}
+  a_n \le 16{,}384\, b_n \qquad \text{for all } n \ge 0.
+\end{equation}
+In particular, $a_n < 16{,}385\, b_n$ for all $n \ge 0$, answering Erd\H{o}s Problem~\#892~\textup{(}Part~ii\textup{)} in the affirmative.
+\end{theorem}
+
+Note that Theorem~\ref{thm:main} permits $b_0 = 1$ (which happens, for instance, when $b_n = 2^n$, or whenever $1$ is adjoined to a sequence of pairwise non-coprime terms) while still producing $a_n \ge 2$ for every $n$; of course any infinite primitive sequence automatically satisfies $a_n \ge 2$, since $1$ divides every integer. The equivalence between the non-divisibility, quasi-primitive, and ordered-index formulations of the hypothesis is elementary and holds for all strictly increasing positive sequences.
+
+\begin{proposition}[Equivalent formulations of meet-freeness]\label{prop:equiv}
+\formalref{\leandecl{Erdos892.noNontrivialGcd\_iff\_pairwise\_ne}{2874}, \leandecl{Erdos892.noNontrivialGcd\_iff\_ordered}{2887}, \leandecl{Erdos892.erdos\_892\_part2\_quasi\_primitive}{2901}}
+For any strictly increasing sequence $1 \le b_0 < b_1 < \cdots$ of positive integers, the following three conditions are equivalent:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $\gcd(b_i, b_j) \neq b_k$ whenever $b_i \nmid b_j$ and $b_j \nmid b_i$;
+  \item $\gcd(b_i, b_j) \neq b_k$ whenever $i, j, k \in \N$ are pairwise distinct;
+  \item $\gcd(b_i, b_j) \neq b_k$ whenever $0 \le k < i < j$.
+\end{enumerate}
+In particular, every quasi-primitive sequence $(b_n)$ admits a strictly increasing primitive sequence $(a_n)$ with $2 \le a_n \le 16{,}384\,b_n$ for all $n \ge 0$.
+\end{proposition}
+
+Theorem~\ref{thm:main} is obtained by sorting and diagonal compactness from a pointwise injection theorem valid for all finite meet-free sets of positive integers, with the same universal constant $16{,}384$.
+
+\begin{theorem}[Uniform finite primitive injection]\label{thm:finite}
+\formalref{\leandecl{Erdos892.finite\_meet\_free\_to\_primitive}{2665}}
+Let $B \subset \N_{\ge 1}$ be any finite meet-free set of positive integers \textup{(}so $\gcd(x, y) \notin B$ whenever $x, y \in B$ satisfy $x \nmid y$ and $y \nmid x$\textup{)}. There exists a map $\varphi : B \to \N$ such that:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $2 \le \varphi(b) \le 16{,}384\, b$ for every $b \in B$; and
+  \item $\varphi(b_1) \mid \varphi(b_2)$ implies $b_1 = b_2$ for all $b_1, b_2 \in B$ \textup{(}so $\varphi$ is injective and $\varphi(B)$ is primitive\textup{)}.
+\end{enumerate}
+\end{theorem}
+
+Theorem~\ref{thm:main} immediately yields both classical reciprocal-sum theorems~\cite{ESS67b, ESS69} for meet-free sequences as one-line corollaries of the corresponding theorems for primitive sequences, with the uniformity of $C = 16{,}384 = 2^{14}$ preserving uniformity in the constants:
+\begin{itemize}[leftmargin=2em,itemsep=3pt]
+  \item For every $n$ with $b_n \ge 2$, the bound $2 \le a_n \le 2^{14} b_n$ implies $\log a_n \le 14\log 2 + \log b_n \le 15\log b_n$, and hence $a_n \log a_n \le 15 \cdot 2^{14}\, b_n \log b_n = 245{,}760\, b_n \log b_n$. Summing over $b_n \ge 2$ gives
+  \[
+    \sum_{b_n \ge 2} \frac{1}{b_n \log b_n}
+    \le 245{,}760 \sum_{n = 0}^{\infty} \frac{1}{a_n \log a_n}
+    \le 245{,}760\, K_0 < \infty,
+  \]
+  where $K_0$ is Erd\H{o}s's absolute constant from~\cite{Er35}, recovering~\cite{ESS67b}.
+  \item For every $x \ge 3$, every index $n$ with $b_n < x$ satisfies $a_n < C x$ and $b_n^{-1} \le C a_n^{-1}$ (with $C = 16{,}384$), so
+  \[
+    \sum_{b_n < x} \frac{1}{b_n}
+    \le C \sum_{a_n < Cx} \frac{1}{a_n}
+    = o\!\left(\frac{\log x}{\sqrt{\log\log x}}\right) \qquad (x \to \infty)
+  \]
+  by~\cite{ESS67}, recovering~\cite{ESS69} (and giving the uniform upper bound $O\bigl(\log x / \sqrt{\log\log x}\bigr)$ over all meet-free subsets of $[1, x)$ by Behrend's theorem~\cite{Be35} and Theorem~\ref{thm:finite}).
+\end{itemize}
+
+Several natural questions remain open. First, we have prioritized simplicity and self-containedness over optimizing the universal constant $C = 16{,}384$; determining the smallest universal constant $C^*$ for which Theorem~\ref{thm:main} holds (trivially $C^* \ge 2$ when $b_0 = 1$ is permitted, and $C^* \ge \frac{5}{4}$ even for sequences with $b_0 \ge 2$, as seen on $\{2, 3, 4\}$; see also Remark~\ref{rem:opt}) is an appealing open problem, as is determining the optimal constant for the Erd\H{o}s--Zhang functional $\sum_{b_n \ge 2} \frac{1}{b_n \log b_n}$ over quasi-primitive sequences~\cite{EZ93, LMR24, La25}. Second, the two general characterization questions of Erd\H{o}s Problem~\#892---Parts~i and~iii~\cite[pp.~37--38]{ESS70}, \cite[p.~101]{Er80}, \cite{Blo892}---remain open.
+
+\subsection{Overview of the proof}\label{subsec:overview}
+
+Why should a meet-free set $B \subset \N_{\ge 1}$ admit a linearly bounded injection into a primitive set? For a pure chain such as $\{1, p_1, p_1 p_2, p_1 p_2 p_3, \dots\}$ with $p_i \ge 5$, each term of depth $r$ is at least $5^r$ times larger than the minimal term, so one can simply replace the $r$-th element by a fresh prime of comparable size. Likewise, for the set of all prime powers $\{p^k\}$, one can keep the primes ($k = 1$) and absorb the higher powers ($k \ge 2$), whose reciprocals are extremely sparse. The genuine difficulty arises in the \emph{squarefree} regime when chains branch and overlap densely: a meet-free set of squarefree integers contains no subset $\{g, gx, gy\}$ with $\gcd(x, y) = 1$ (provided $x, y > 1$), so its Hasse diagram cannot branch immediately with coprime ratios, yet two elements $c_r = c_{r-1} p_1 p_2$ and $x$ of the same depth can share $c_{r-1} p_1$ without $c_{r-1} p_1$ lying in $B$, producing richly entangled families of size nearly that of a primitive set.
+
+Our proof of Theorem~\ref{thm:finite} disentangles these families and reassembles them into a single primitive set in four completely elementary stages, followed by sorting and compactness to deduce Theorem~\ref{thm:main}:
+
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em,itemsep=4pt]
+  \item \emph{Greedy $\F_2$ divisibility bases and $5$-adic shadow compression (Section~\ref{sec:greedy}).}
+  Restrict first to a finite meet-free set $B_0 \subset \N_{\ge 2}$ of $5$-rough squarefree integers (every prime factor is at least $5$). Partition $B_0$ into primitive layers $L_r$ by divisibility depth (the maximum length $r$ of a strict divisibility chain $c_0 \mid c_1 \mid \cdots \mid c_r = x$ in $B_0$). Layer $L_0$ is already primitive.
+
+  For each $r \ge 1$, enumerate $L_r$ in increasing order as $a_0 < a_1 < \cdots < a_{m-1}$ and let $U$ be the set of all positive divisors of elements of $L_r$. For each $0 \le t \le m$, we record how each $u \in U$ divides the suffix $\{a_t, \dots, a_{m-1}\}$ via its indicator vector $v_t(u) \in \F_2^{m - t}$, and form the \emph{greedy basis} $\Delta_t \subseteq U$ consisting of those $u \in U$ whose vector $v_t(u)$ does not lie in $\spn_{\F_2}\{v_t(u') : u' \in U,\, u' < u\}$. Then $|\Delta_t| = m - t$ and coordinate restriction gives $\Delta_{t+1} \subseteq \Delta_t$, singling out a unique shell divisor $\{w_t\} = \Delta_t \setminus \Delta_{t+1}$ for each $0 \le t < m$. This sequence of divisors enjoys two remarkable properties:
+  \begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+    \item \emph{No forward divisibility ($w_{t_1} \nmid w_{t_2}$ for $t_1 < t_2$):} each $\Delta_t$ is divisor-closed, because if $z = dy \in \Delta_t$, pointwise multiplication by $v_t(y)$ sends $v_t(u)$ to $v_t(\lcm(u, y))$ and maps $v_t(d)$ to $v_t(z)$ while keeping $\lcm(u, y) \le uy < dy = z$ for all $u < d$.
+    \item \emph{Exponential size compression ($5^r w_t \le a_t$):} fixing a chain $c_0 \mid \cdots \mid c_r = a_t$ in $B_0$ and letting $D_j := \pf(c_{j+1}) \setminus \pf(c_j) \neq \emptyset$, we form the mod-$2$ sum $P_{a_t}(x) := \sum_S \1_{u(S) \mid x} \in \F_2$ over all tuples $S = (S_0, \dots, S_{r-1})$ of \emph{proper} subsets $S_j \subsetneq D_j$, where $u(S) = c_0 \prod_j \prod_{p \in S_j} p$. Every $u(S)$ omits at least one prime $p_j \ge 5$ from each $D_j$, so $5^r u(S) \le a_t$. On the other hand, $P_{a_t}(a_t) = \prod_j (2^{|D_j|} - 1) \equiv 1 \pmod{2}$, whereas for any $x \in L_r \setminus \{a_t\}$ with $c_0 \mid x$, at the first step $j^*$ with $c_{j^*+1} \nmid x$, meet-freeness prohibits $\gcd(c_{j^*+1}, x) = c_{j^*}$ and thus forces $E := \pf(x) \cap D_{j^*}$ to be a \emph{nonempty} proper subset of $D_{j^*}$, contributing a factor $2^{|E|} \equiv 0 \pmod{2}$ to $P_{a_t}(x)$. Since $P_{a_t}$ is nonzero at $a_t$, vanishes on $\{a_{t+1}, \dots, a_{m-1}\}$, and is spanned by $\{v_t(z) : z \in \Delta_t,\, 5^r z \le a_t\}$, the shell element $w_t$ must satisfy $5^r w_t \le a_t$.
+  \end{itemize}
+  Finally, grouping the indices $t$ according to the $5$-adic exponent $e(t) := \lfloor\log_5(a_t/w_t)\rfloor \ge r$ kills \emph{backward} divisibility automatically: if $t_2 < t_1$, $e(t_1) = e(t_2) = e_0$, and $w_{t_1}$ properly divides $w_{t_2}$, then $5$-roughness forces $w_{t_2} \ge 5 w_{t_1}$, leading to the contradiction $a_{t_1} < 5^{e_0 + 1} w_{t_1} \le 5^{e_0} w_{t_2} \le a_{t_2}$ (Theorem~\ref{thm:greedy}). Thus each fiber $M_{r, e_0}$ is a genuine squarefree primitive set compressed by at least $5^{e_0}$.
+
+  \item \emph{Canonical triple factorization and universal weight sum (Section~\ref{sec:weights}).}
+  Every integer $n \ge 1$ factors uniquely as $n = s(n)\,d(n)\,u(n)$, where $s(n)$ is $\{2, 3\}$-smooth, $d(n)$ is $5$-rough squarefull, and $u(n)$ is $5$-rough squarefree. On each fiber of fixed $(s, d)$, the set of values $u(b) \ge 2$ for $b \in B$ inherits meet-freeness, so applying Stage~(1) injects $B$ into a disjoint union $\bigsqcup_{i \in I_0} M_i$ of finite squarefree primitive sets indexed by a universal countable set $I_0$ with weights $W_0(i) \ge 1$ satisfying $W_0(i)\,z \le b$ whenever $b \mapsto (i, z)$ (Lemma~\ref{lem:compress}). Writing $s = 2^{a_2}3^{a_3}$ and $d = x^2 y^3$ with $x, y \in \{1\} \cup [5, \infty)$ and keeping track of the $e$ pairs $(r, e)$ of weight $5^e$, elementary geometric and telescoping sums show that $\sum_{i \in F} W_0(i)^{-3/4} < \frac{275}{8} < 35 =: Z_0$ for every finite $F \subset I_0$ (Lemma~\ref{lem:weight-sum}).
+
+  \item \emph{Elementary Chebyshev prime supply (Section~\ref{sec:chebyshev}).}
+  To merge the primitive sets $(M_i)_{i \in I_0}$ without appealing to the Prime Number Theorem or computer tables, we prove from the primorial bound $\prod_{p \le x} p \le 4^x$ and the central binomial coefficient $\binom{2m}{m}$ that every dyadic window $(n, 16n]$ with $n \ge 1024$ contains at least $4n/\log(16n)$ primes (Lemma~\ref{lem:chebyshev}).
+
+  \item \emph{One-step squarefree prime-tag synthesis (Section~\ref{sec:synthesis}).}
+  Naively mapping $(i, m) \mapsto q_i m$ with distinct tag primes $q_i \asymp W_0(i)$ preserves size ($q_i m \ll W_0(i) m \le b$) and keeps fibers disjoint except for cross-collisions where $q_i$ already divides $m'$. Because every $m \in M_i$ is \emph{squarefree}, we eliminate all cross-collisions in a single step: construct by strong recursion on $w \ge 1$ a universal table $T = \bigsqcup_{w \ge 1} T_w$ assigning globally distinct primes $q(\tau) \in (1024w, 16{,}384w]$ both to base tags $i \in I_0$ with $W_0(i) = w$ and to collision-absorption tags $(i, S)$ with $W_0(i)\prod_{\gamma \in S} q(\gamma) = w$ ($\emptyset \neq S \subseteq T_{<w}$). An Euler-product bootstrap maintains $\sum_{u=1}^w |T_u|\,u^{-3/4} \le 2Z_0 = 70$ for all $w \ge 1$ (since $\exp(70 \cdot 1024^{-3/4}) \le 2$), guaranteeing enough fresh primes in $(1024w, 16{,}384w]$ via Stage~(3) (Theorem~\ref{thm:tag-table}). Given $(i, m)$, dividing $m$ by the product $D(m)$ of all tag primes dividing $m$ leaves a quotient $m_1 = m/D(m)$ divisible by \emph{no} tag prime at all, and setting $\Phi(i, m) := q(\tau(i, m))\,m_1$ at weight $w = W_0(i)D(m)$ cancels $D(m)$ to give $\Phi(i, m) \le 16{,}384\,W_0(i)m$ while forcing $\Phi(i, m) \mid \Phi(i', m') \implies (i, m) = (i', m')$ (Theorem~\ref{thm:synthesis}).
+\end{enumerate}
+
+In Section~\ref{sec:compactness} we apply Theorem~\ref{thm:finite} to each finite prefix $\{b_0, \dots, b_{N-1}\}$, sort the resulting primitive $N$-element set---which preserves the pointwise majorization $a^{(N)}_k \le 16{,}384\,b_k$---and pass to an infinite sequence via diagonal pigeonhole compactness. Section~\ref{sec:lean} documents the Lean~4 formalization.
+
+\section{Greedy Divisibility Bases over \texorpdfstring{$\F_2$}{F2} and \texorpdfstring{$5$}{5}-Adic Shadow Compression}\label{sec:greedy}
+
+For each positive integer $n$, write $\pf(n)$ for the finite set of prime divisors of $n$. An integer $n \ge 1$ is \emph{squarefree} if $p^2 \nmid n$ for every prime $p$, and \emph{$5$-rough} if every prime $p \mid n$ satisfies $p \ge 5$ (so $1$ is vacuously both squarefree and $5$-rough). We begin with the standard correspondence between squarefree positive integers and finite sets of primes.
+
+\begin{lemma}[Prime-factor dictionary for squarefree integers]\label{lem:sqfree}
+\formalref{\leandecl{Erdos892.sqfree\_dvd\_iff}{89}, \leandecl{Erdos892.sqfree\_eq\_iff}{97}, \leandecl{Erdos892.primeFactors\_gcd\_eq}{103}}
+Let $x$ and $y$ be squarefree positive integers. Then:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $x = \prod_{p \in \pf(x)} p$;
+  \item $x \mid y$ if and only if $\pf(x) \subseteq \pf(y)$, and $x = y$ if and only if $\pf(x) = \pf(y)$;
+  \item $\gcd(x, y)$ is a squarefree positive integer with $\pf(\gcd(x, y)) = \pf(x) \cap \pf(y)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(i) is immediate from unique prime factorization since every $p \in \pf(x)$ divides $x$ to exact exponent $1$. If $x \mid y$, every prime dividing $x$ divides $y$, so $\pf(x) \subseteq \pf(y)$; conversely, if $\pf(x) \subseteq \pf(y)$, then $x = \prod_{p \in \pf(x)} p$ divides $\prod_{p \in \pf(y)} p = y$ by~(i). Antisymmetry of divisibility on $\N_{\ge 1}$ gives the equality characterization. Finally, $\gcd(x, y) \ge 1$ is squarefree as a divisor of $x$, and a prime divides $\gcd(x, y)$ if and only if it divides both $x$ and $y$.
+\end{proof}
+
+Throughout the remainder of this section, fix a finite set $B_0 \subset \N$ that is meet-free and consists of $5$-rough squarefree integers $\ge 2$:
+\begin{enumerate}[label=\textup{(H\arabic*)},leftmargin=2.8em,itemsep=2pt]
+  \item\label{H1} $x \ge 2$ and $x$ is squarefree for every $x \in B_0$;
+  \item\label{H2} every prime $p$ dividing any $x \in B_0$ satisfies $p \ge 5$;
+  \item\label{H3} $\gcd(x, y) \notin B_0$ for all $x, y \in B_0$ with $x \nmid y$ and $y \nmid x$.
+\end{enumerate}
+
+For $x \in B_0$ and an integer $r \ge 0$, a \emph{strict divisibility chain of length $r$ ending at $x$} in $B_0$ is a tuple $(c_0, c_1, \dots, c_r)$ of elements of $B_0$ such that $c_r = x$ and $c_j$ strictly divides $c_{j+1}$ (that is, $c_j \mid c_{j+1}$ and $c_j \neq c_{j+1}$) for all $0 \le j < r$.
+
+\begin{lemma}[Divisibility depth and layer primitivity]\label{lem:depth}
+\formalref{\leandecl{Erdos892.hasChain\_zero}{123}, \leandecl{Erdos892.hasChain\_lt}{126}, \leandecl{Erdos892.divDepth\_spec}{153}, \leandecl{Erdos892.depthLayer\_primitive}{168}}
+For every $x \in B_0$, there exists a chain of length $0$ ending at $x$, and every chain of length $r$ ending at $x$ satisfies $r < x$. Consequently,
+\[
+  \depth(B_0, x) := \max\bigl\{r \ge 0 : B_0 \text{ contains a strict divisibility chain of length } r \text{ ending at } x\bigr\}
+\]
+is well-defined and attained, and for every integer $r \ge 0$ the depth layer
+\[
+  L_r := \bigl\{x \in B_0 : \depth(B_0, x) = r\bigr\}
+\]
+is primitive.
+\end{lemma}
+
+\begin{proof}
+The singleton tuple $(x)$ is a chain of length $0$ ending at $x$. Given any chain $(c_0, \dots, c_r)$ in $B_0$ ending at $x$, induction on $i$ gives $c_i \ge i + 2$ for all $0 \le i \le r$: $c_0 \ge 2$ by~\ref{H1}, and $c_j \mid c_{j+1}$ with $c_j \neq c_{j+1}$ and $c_{j+1} > 0$ implies $c_{j+1} \ge c_j + 1 \ge (j + 1) + 2$. At $i = r$ we get $r \le x - 2 < x$, so $\depth(B_0, x) \in \{0, \dots, x - 1\}$ is well-defined and attained. If $x, y \in L_r$ satisfied $x \neq y$ and $x \mid y$, appending $y$ to a chain of length $r$ ending at $x$ would produce a chain of length $r + 1$ ending at $y$, contradicting $\depth(B_0, y) = r$.
+\end{proof}
+
+Our next lemma exploits the meet-free hypothesis~\ref{H3} to represent the point-mass indicator of each element $a \in L_r$ (restricted to $L_r$) over the two-element field $\F_2$ using only divisors of $a$ that are at least $5^r$ times smaller than $a$.
+
+\begin{lemma}[Mod-$2$ diagonal divisibility indicator on $L_r$]\label{lem:diag}
+\formalref{\leandecl{Erdos892.exists\_mod2\_diag\_indicator}{199}}
+Let $r \ge 0$ and $a \in L_r$, and let $(c_0, c_1, \dots, c_r)$ be a strict divisibility chain in $B_0$ ending at $a$. For each $0 \le j < r$, set $D_j := \pf(c_{j+1}) \setminus \pf(c_j)$, and define the product family of proper subsets
+\[
+  \cT := \prod_{j = 0}^{r - 1} \bigl\{A \subseteq D_j : A \subsetneq D_j\bigr\}.
+\]
+For each $S = (S_0, \dots, S_{r-1}) \in \cT$, put
+\[
+  u(S) := c_0 \prod_{j = 0}^{r - 1} \prod_{p \in S_j} p.
+\]
+Then:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $u(S) \mid a$ and $5^r\,u(S) \le a$ for every $S \in \cT$;
+  \item defining $P_a(x) := \sum_{S \in \cT} \1_{u(S) \mid x} \in \F_2$ for $x \in \N$ \textup{(}where $\1_{u(S) \mid x}$ equals $1 \in \F_2$ if $u(S) \mid x$ and $0$ otherwise\textup{)}, we have $P_a(a) = 1$, and $P_a(x) = 0$ for every $x \in L_r \setminus \{a\}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+By transitivity of divisibility and Lemma~\ref{lem:sqfree}(ii), $\pf(c_0) \subseteq \pf(c_1) \subseteq \cdots \subseteq \pf(c_r) = \pf(a)$, with strict inclusions because $c_j \neq c_{j+1}$. Hence each $D_j$ is nonempty, the sets $\pf(c_0), D_0, \dots, D_{r-1}$ are pairwise disjoint, and $\pf(c_k) = \pf(c_0) \sqcup \bigsqcup_{j=0}^{k-1} D_j$ for every $0 \le k \le r$. By Lemma~\ref{lem:sqfree}(i),
+\[
+  a = c_r = c_0 \prod_{j = 0}^{r - 1} \prod_{p \in D_j} p.
+\]
+
+For~(i), let $S \in \cT$. Splitting $\prod_{p \in D_j} p = \bigl(\prod_{p \in S_j} p\bigr)\bigl(\prod_{p \in D_j \setminus S_j} p\bigr)$ gives
+\[
+  a = u(S) \prod_{j = 0}^{r - 1} \prod_{p \in D_j \setminus S_j} p,
+\]
+so $u(S) \mid a$. Because $S_j \subsetneq D_j$, each difference $D_j \setminus S_j$ contains at least one prime $p_j \mid c_{j+1} \in B_0$; by~\ref{H2} we have $p_j \ge 5$, so $\prod_{p \in D_j \setminus S_j} p \ge 5$ for each $0 \le j < r$, and therefore $a \ge 5^r\,u(S)$.
+
+For~(ii), fix $x \in L_r$. For each $S \in \cT$, pairwise disjointness of $\pf(c_0), S_0, \dots, S_{r-1}$ implies that $u(S)$ is squarefree and positive with $\pf(u(S)) = \pf(c_0) \sqcup \bigsqcup_{j=0}^{r-1} S_j$. By Lemma~\ref{lem:sqfree}(ii) and $S_j \subseteq D_j$,
+\[
+  u(S) \mid x \iff c_0 \mid x \;\text{ and }\; S_j \subseteq \pf(x) \cap D_j \text{ for all } 0 \le j < r.
+\]
+If $c_0 \nmid x$, no $S \in \cT$ satisfies $u(S) \mid x$, so $P_a(x) = 0$. If $c_0 \mid x$, the set of $S \in \cT$ with $u(S) \mid x$ is the Cartesian product $\prod_{j=0}^{r-1} \{A \subsetneq D_j : A \subseteq \pf(x) \cap D_j\}$, and reducing its cardinality modulo~$2$ gives
+\begin{equation}\label{eq:Pa-prod}
+  P_a(x) = \prod_{j = 0}^{r - 1} \Bigl(\bigl|\{A \subsetneq D_j : A \subseteq \pf(x) \cap D_j\}\bigr| \bmod 2\Bigr) \in \F_2.
+\end{equation}
+
+When $x = a$, we have $c_0 \mid a$ and $\pf(a) \cap D_j = D_j$ for each $j$. Since $|D_j| \ge 1$, the number of proper subsets of $D_j$ is $2^{|D_j|} - 1$, which is odd, so every factor in~\eqref{eq:Pa-prod} equals $1 \in \F_2$ and $P_a(a) = 1$ (including for $r = 0$, where the empty product is $1$).
+
+When $x \in L_r \setminus \{a\}$ and $c_0 \mid x$, primitivity of $L_r$ (Lemma~\ref{lem:depth}) gives $c_r = a \nmid x$. Let $k_0 \in \{1, \dots, r\}$ be the least index such that $c_{k_0} \nmid x$, and set $j^* := k_0 - 1 \in \{0, \dots, r - 1\}$. Then $c_{j^*} \mid x$ and $c_{j^* + 1} \nmid x$. Moreover, $x \nmid c_{j^* + 1}$, since $c_{j^* + 1} \mid a$ and $x \nmid a$ by Lemma~\ref{lem:depth}. Because $c_{j^* + 1}, x, c_{j^*} \in B_0$, the meet-free condition~\ref{H3} ensures that $\gcd(c_{j^* + 1}, x) \neq c_{j^*}$.
+
+Consider $E := \pf(x) \cap D_{j^*} \subseteq D_{j^*}$. On the one hand, $E \subsetneq D_{j^*}$, for if $D_{j^*} \subseteq \pf(x)$, then combining with $\pf(c_{j^*}) \subseteq \pf(x)$ and $\pf(c_{j^* + 1}) = \pf(c_{j^*}) \cup D_{j^*}$ would give $c_{j^* + 1} \mid x$ by Lemma~\ref{lem:sqfree}(ii), a contradiction. On the other hand, by Lemma~\ref{lem:sqfree}(iii) and $\pf(c_{j^*}) \subseteq \pf(x)$,
+\[
+  \pf\bigl(\gcd(c_{j^* + 1}, x)\bigr)
+  = \bigl(\pf(c_{j^*}) \cup D_{j^*}\bigr) \cap \pf(x)
+  = \pf(c_{j^*}) \cup E,
+\]
+so $E$ is nonempty (otherwise Lemma~\ref{lem:sqfree}(ii) would give $\gcd(c_{j^* + 1}, x) = c_{j^*}$, a contradiction). Because $E \subsetneq D_{j^*}$, the family $\{A \subsetneq D_{j^*} : A \subseteq E\}$ is the full power set $\cP(E)$, of cardinality $2^{|E|}$. Since $|E| \ge 1$, $2^{|E|}$ is even, so the $j^*$-th factor in~\eqref{eq:Pa-prod} vanishes in $\F_2$ and $P_a(x) = 0$.
+\end{proof}
+
+We now combine Lemma~\ref{lem:diag} with a nested sequence of greedy $\F_2$-bases of suffix divisibility indicators and a $5$-adic scale partition to compress each higher layer $L_r$ ($r \ge 1$) into genuine primitive sets of squarefree positive integers.
+
+\begin{theorem}[Greedy divisibility basis and $5$-adic shadow compression]\label{thm:greedy}
+\formalref{\leandecl{Erdos892.greedy\_divisibility\_basis}{487}}
+Let $r \ge 1$, set $m := |L_r|$, and let $a_0 < a_1 < \cdots < a_{m-1}$ be the strictly increasing enumeration of $L_r$. There exist functions $w, e : \{0, \dots, m - 1\} \to \N$ such that:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $w$ is injective;
+  \item for every $0 \le t < m$, $w(t) \ge 1$ is squarefree, $e(t) \ge r$, and $5^{e(t)}\,w(t) \le a_t$;
+  \item for every integer $e_0 \ge r$, the set $M_{r, e_0} := \{w(t) : 0 \le t < m,\, e(t) = e_0\}$ is primitive.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Let $U := \{u \in \N : u \mid x \text{ for some } x \in L_r\}$. By~\ref{H1}--\ref{H2}, $U$ is a finite divisor-closed set of $5$-rough squarefree positive integers containing $L_r$ (note that $1 \in U$ whenever $L_r \neq \emptyset$, and $w(t) = 1$ is explicitly permitted).
+
+For each $0 \le t \le m$, put $I_t := \{j \in \{0, \dots, m - 1\} : j \ge t\}$, of size $m - t$, and consider the $\F_2$-vector space $\F_2^{I_t}$ of functions $I_t \to \F_2$. To every $u \in \N$ associate its suffix divisibility-indicator vector $v_t(u) \in \F_2^{I_t}$ defined by $v_t(u)(j) := \1_{u \mid a_j}$, together with the strict-predecessor subspace
+\[
+  V_t(u) := \spn_{\F_2}\bigl\{v_t(u') : u' \in U,\, u' < u\bigr\} \subseteq \F_2^{I_t},
+\]
+and define the greedy basis set
+\[
+  \Delta_t := \bigl\{u \in U : v_t(u) \notin V_t(u)\bigr\}.
+\]
+We verify six structural properties of the sets $\Delta_t$:
+
+\medskip
+\noindent\emph{1. Linear independence.}
+The vectors $(v_t(u))_{u \in \Delta_t}$ are linearly independent over $\F_2$. Indeed, if $\sum_{u \in \Delta_t} \alpha_u v_t(u) = 0$ with the set $S := \{u \in \Delta_t : \alpha_u \neq 0\}$ nonempty, letting $u^* := \max S \in \Delta_t$ expresses $v_t(u^*) = \sum_{u \in S \setminus \{u^*\}} v_t(u) \in V_t(u^*)$ (as $\alpha_{u^*} = 1$ in $\F_2$ and every $u \in S \setminus \{u^*\}$ satisfies $u < u^*$), contradicting $u^* \in \Delta_t$.
+
+\medskip
+\noindent\emph{2. Bounded spanning.}
+For every $u \in U$, $v_t(u) \in W_t(u) := \spn_{\F_2}\{v_t(z) : z \in \Delta_t,\, z \le u\}$. We verify this by strong induction on $u$: if $v_t(u) \notin V_t(u)$, then $u \in \Delta_t$ and $v_t(u) \in W_t(u)$ immediately; if $v_t(u) \in V_t(u)$, then every generator $v_t(u')$ with $u' \in U$ and $u' < u$ lies in $W_t(u') \subseteq W_t(u)$ by the induction hypothesis, so $v_t(u) \in W_t(u)$.
+
+\medskip
+\noindent\emph{3. Cardinality $|\Delta_t| = m - t$.}
+For each $j \in I_t$, Lemma~\ref{lem:depth} implies that $a_j \in U$ divides $a_j$ and divides no other $a_{j'}$ with $j' \in I_t \setminus \{j\}$, so $v_t(a_j)$ is the $j$-th standard basis vector of $\F_2^{I_t}$. By Property~2, $(v_t(z))_{z \in \Delta_t}$ spans $\F_2^{I_t}$; combined with Property~1, it is an $\F_2$-basis of $\F_2^{I_t}$, so $|\Delta_t| = \dim_{\F_2}(\F_2^{I_t}) = |I_t| = m - t$.
+
+\medskip
+\noindent\emph{4. Nesting and shell elements.}
+For each $0 \le t < m$, the restriction map $\res_t : \F_2^{I_t} \to \F_2^{I_{t+1}}$ is $\F_2$-linear and satisfies $\res_t(v_t(u)) = v_{t+1}(u)$ for all $u \in \N$. Thus $v_t(u) \in V_t(u)$ implies $v_{t+1}(u) \in \res_t(V_t(u)) = V_{t+1}(u)$, and taking the contrapositive yields $\Delta_{t+1} \subseteq \Delta_t$. By Property~3, $|\Delta_t \setminus \Delta_{t+1}| = (m - t) - (m - t - 1) = 1$, so there is a unique element $w(t) \in U$ with
+\[
+  \Delta_t \setminus \Delta_{t+1} = \{w(t)\}.
+\]
+By induction, $\Delta_s \subseteq \Delta_{t+1}$ whenever $t + 1 \le s \le m$.
+
+\medskip
+\noindent\emph{5. Divisor-closedness and absence of forward divisibility.}
+For every $0 \le t \le m$, if $z \in \Delta_t$ and $d \mid z$, then $d \in \Delta_t$. To see this, write $z = dy$. Since $z \in U$ is positive and squarefree, $d, y \ge 1$, $d \in U$, and $\gcd(d, y) = 1$, so $\lcm(d, y) = dy = z$. The pointwise-multiplication operator $M_y : \F_2^{I_t} \to \F_2^{I_t}$, $(M_y g)(j) := g(j)\,v_t(y)(j)$, is $\F_2$-linear and satisfies $M_y(v_t(u)) = v_t(\lcm(u, y))$ for all $u \in \N$ (because $u \mid a_j$ and $y \mid a_j$ if and only if $\lcm(u, y) \mid a_j$); in particular, $M_y(v_t(d)) = v_t(z)$. If $d \notin \Delta_t$, then $v_t(d) \in V_t(d)$, so $v_t(z) = M_y(v_t(d))$ is a linear combination of vectors $v_t(\lcm(u, y))$ with $u \in U$ and $u < d$. For each such $u$, put $q := \lcm(u, y) \le uy < dy = z$. If $q \in U$, then $v_t(q) \in V_t(z)$ since $q < z$; if $q \notin U$, then $q$ divides no $a_j$ ($j \in I_t$), so $v_t(q) = 0 \in V_t(z)$. Either way $v_t(q) \in V_t(z)$, giving $v_t(z) \in V_t(z)$ and contradicting $z \in \Delta_t$.
+
+It follows immediately that $w(t_1) \nmid w(t_2)$ whenever $0 \le t_1 < t_2 < m$: by Property~4 we have $w(t_2) \in \Delta_{t_2} \subseteq \Delta_{t_1 + 1}$, so $w(t_1) \mid w(t_2)$ would force $w(t_1) \in \Delta_{t_1 + 1}$ by divisor-closedness, contradicting $\Delta_{t_1} \setminus \Delta_{t_1 + 1} = \{w(t_1)\}$. In particular, $w$ is injective, proving~(i).
+
+\medskip
+\noindent\emph{6. Size compression $5^r\,w(t) \le a_t$.}
+Fix $0 \le t < m$, apply Lemma~\ref{lem:diag} to $a_t \in L_r$ to obtain $\cT$ and $u : \cT \to \N$, and form the vector $f := \sum_{S \in \cT} v_t(u(S)) \in \F_2^{I_t}$. By Lemma~\ref{lem:diag}(ii), $f(t) = P_{a_t}(a_t) = 1$, while $f(j) = P_{a_t}(a_j) = 0$ for every $j \in I_{t+1}$ (since $a_j \in L_r \setminus \{a_t\}$), so $\res_t(f) = 0$. On the other hand, setting $G := \{z \in \Delta_t : 5^r z \le a_t\}$, Lemma~\ref{lem:diag}(i) ensures that each $u(S)$ belongs to $U$ and satisfies $5^r u(S) \le a_t$; by Property~2, each $v_t(u(S))$---and hence $f$ itself---has the form $f = \sum_{z \in G} \alpha_z v_t(z)$ with $\alpha_z \in \F_2$. If $5^r\,w(t) > a_t$, then $w(t) \notin G$, so $G \subseteq \Delta_t \setminus \{w(t)\} = \Delta_{t+1}$, and applying $\res_t$ gives
+\[
+  0 = \res_t(f) = \sum_{z \in G} \alpha_z v_{t+1}(z).
+\]
+By Property~1 at index $t + 1$, every $\alpha_z$ vanishes, giving $f = 0$ and contradicting $f(t) = 1$. Hence $5^r\,w(t) \le a_t$.
+
+\medskip
+\noindent\emph{Completion via $5$-adic scale partitioning.}
+For each $0 \le t < m$, since $w(t) \in U$, we know that $w(t) \ge 1$ is squarefree and $5$-rough. Moreover, every integer $e' \ge 0$ satisfies $e' < 5^{e'} \le 5^{e'} w(t)$, so the set $E_t := \{e' \in \N : 5^{e'} w(t) \le a_t\}$ is finite and contains $r$ by Property~6. Setting $e(t) := \max E_t$ gives $e(t) \ge r$ and
+\[
+  5^{e(t)}\,w(t) \le a_t < 5^{e(t) + 1}\,w(t),
+\]
+establishing~(ii). Finally, let $e_0 \ge r$ and suppose for contradiction that two distinct elements $w(t_1), w(t_2) \in M_{r, e_0}$ (so $t_1 \neq t_2$ and $e(t_1) = e(t_2) = e_0$) satisfy $w(t_1) \mid w(t_2)$. Property~5 excludes $t_1 < t_2$, so $t_2 < t_1$ and thus $a_{t_2} < a_{t_1}$. Write $w(t_2) = q\,w(t_1)$; since $w(t_2) \ge 1$ and $w(t_2) \neq w(t_1)$, we have $q \ge 2$, so the least prime factor $p$ of $q$ divides $w(t_2) \in U$ and therefore satisfies $5 \le p \le q$. Hence $w(t_2) \ge 5\,w(t_1)$, and thus
+\[
+  a_{t_1} < 5^{e_0 + 1}\,w(t_1) \le 5^{e_0}\,w(t_2) \le a_{t_2},
+\]
+contradicting $a_{t_2} < a_{t_1}$. This proves~(iii).
+\end{proof}
+
+\section{Canonical Factorization and Universal Weight-Sum Bound}\label{sec:weights}
+
+To reduce an arbitrary finite meet-free set $B \subset \N_{\ge 1}$ to the $5$-rough squarefree setting of Section~\ref{sec:greedy}, we split the prime-power factorization of every positive integer into three parts. Call an integer $n \ge 1$:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+  \item \emph{$\{2, 3\}$-smooth} if every prime dividing $n$ lies in $\{2, 3\}$;
+  \item \emph{$5$-rough squarefull} if every prime $p$ dividing $n$ satisfies $p \ge 5$ and $p^2 \mid n$;
+  \item \emph{$5$-rough squarefree} if $n$ is squarefree and every prime $p$ dividing $n$ satisfies $p \ge 5$.
+\end{itemize}
+Writing $v_p(n)$ for the exponent of a prime $p$ in the prime factorization of $n \ge 1$, we obtain a canonical decomposition (with $s(1) = d(1) = u(1) = 1$).
+
+\begin{lemma}[Canonical triple factorization]\label{lem:triple}
+\formalref{\leandecl{Erdos892.canonical\_triple}{882}}
+For every integer $n \ge 1$, the positive integers
+\[
+  s(n) := 2^{v_2(n)} 3^{v_3(n)}, \qquad
+  d(n) := \prod_{\substack{p \in \pf(n) \\ p \ge 5,\, v_p(n) \ge 2}} p^{v_p(n)}, \qquad
+  u(n) := \prod_{\substack{p \in \pf(n) \\ p \ge 5,\, v_p(n) = 1}} p
+\]
+satisfy $s(n)\,d(n)\,u(n) = n$, with $s(n)$ $\{2, 3\}$-smooth, $d(n)$ $5$-rough squarefull, and $u(n)$ $5$-rough squarefree.
+\end{lemma}
+
+\begin{proof}
+Every prime $p \in \pf(n)$ belongs to exactly one of the three disjoint sets $\{p \in \pf(n) : p \in \{2, 3\}\}$, $\{p \in \pf(n) : p \ge 5,\, v_p(n) \ge 2\}$, and $\{p \in \pf(n) : p \ge 5,\, v_p(n) = 1\}$, so $s(n)\,d(n)\,u(n) = \prod_{p \in \pf(n)} p^{v_p(n)} = n$. The three divisor properties are immediate from unique factorization.
+\end{proof}
+
+We now assemble a single universal weighted index set $(I_0, W_0)$, independent of $B$, to collect the compressed fibers from all pairs $(s, d)$. Let
+\[
+  \Tag := \{\mathsf{unit},\, \mathsf{zero}\} \sqcup \{\mathsf{pos}(r, e) : r, e \in \N,\, 1 \le r \le e\},
+\]
+equipped with the weight function $\wt(\mathsf{unit}) := 1$, $\wt(\mathsf{zero}) := 1$, and $\wt(\mathsf{pos}(r, e)) := 5^e$. Define
+\[
+  I_0 := \bigl\{(s, d, \eta) : s \text{ is } \{2, 3\}\text{-smooth},\; d \text{ is } 5\text{-rough squarefull},\; \eta \in \Tag\bigr\}
+\]
+and set
+\begin{equation}\label{eq:W0}
+  W_0(s, d, \eta) := s \cdot d \cdot \wt(\eta) \in \N_{\ge 1}.
+\end{equation}
+
+\begin{lemma}[Weighted compression of finite meet-free sets]\label{lem:compress}
+\formalref{\leandecl{Erdos892.W{\textsubscript{0}}\_pos}{976}, \leandecl{Erdos892.mem\_fiberI{\textsubscript{0}}}{996}, \leandecl{Erdos892.compress\_meet\_free}{1030}}
+The pair $(I_0, W_0)$ satisfies:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $W_0(i) \ge 1$ for all $i \in I_0$, and the fiber $\{i \in I_0 : W_0(i) = w\}$ is finite for every $w \in \N$;
+  \item for every finite meet-free set $B \subset \N_{\ge 1}$, there exist sets $M_i \subseteq \N$ for $i \in I_0$ and an injection $\psi : B \hookrightarrow \bigsqcup_{i \in I_0} M_i$ such that each $M_i$ is a primitive set of squarefree positive integers and every $b \in B$ with $\psi(b) = (i, z)$ satisfies $W_0(i)\,z \le b$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), $W_0(s, d, \eta) \ge 1$ is immediate. Thus the fiber is empty for $w = 0$, while for $w \ge 1$ any $(s, d, \eta) \in I_0$ with $s\,d\,\wt(\eta) = w$ satisfies $1 \le s \le w$, $1 \le d \le w$, and (when $\eta = \mathsf{pos}(r, e)$) $1 \le r \le e < 5^e \le w$, leaving only finitely many triples.
+
+For~(ii), fix a finite meet-free set $B \subset \N_{\ge 1}$. For each $\{2, 3\}$-smooth $s$ and each $5$-rough squarefull $d$, put
+\[
+  B_{s, d} := \bigl\{u(b) : b \in B,\, s(b) = s,\, d(b) = d,\, u(b) \ge 2\bigr\}.
+\]
+By Lemma~\ref{lem:triple}, every $x \in B_{s, d}$ satisfies $x \ge 2$, is $5$-rough and squarefree, and satisfies $sdx \in B$. Moreover, $B_{s, d}$ is meet-free: if $x, y \in B_{s, d}$ satisfy $x \nmid y$ and $y \nmid x$, then $sdx, sdy \in B$ satisfy $sdx \nmid sdy$ and $sdy \nmid sdx$ (as $sd \ge 1$), and $\gcd(sdx, sdy) = sd\gcd(x, y)$, so $\gcd(x, y) \in B_{s, d}$ would place $\gcd(sdx, sdy) \in B$, contradicting meet-freeness of $B$. Thus $B_{s, d}$ satisfies~\ref{H1}--\ref{H3}. We define the fibers $M_{(s, d, \eta)}$ by:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+  \item $M_{(s, d, \mathsf{unit})} := \{1\}$ (which is squarefree and vacuously primitive),
+  \item $M_{(s, d, \mathsf{zero})} := L_0(B_{s, d})$ (squarefree, positive, and primitive by Lemma~\ref{lem:depth}),
+  \item $M_{(s, d, \mathsf{pos}(r, e_0))} := M_{r, e_0}(B_{s, d})$ for $1 \le r \le e_0$, obtained by applying Theorem~\ref{thm:greedy} to $L_r(B_{s, d})$, giving $a_{s, d, r}$, $w_{s, d, r}$, and $e_{s, d, r}$ (squarefree, positive, and primitive by Theorem~\ref{thm:greedy}(ii)--(iii)).
+\end{itemize}
+
+For each $b \in B$, write $(s, d, u) := (s(b), d(b), u(b))$, so $b = sdu$ by Lemma~\ref{lem:triple}, and set:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+  \item $\psi(b) := \bigl((s, d, \mathsf{unit}),\, 1\bigr)$ if $u = 1$, in which case $W_0(s, d, \mathsf{unit}) \cdot 1 = sd = b$;
+  \item $\psi(b) := \bigl((s, d, \mathsf{zero}),\, u\bigr)$ if $u \ge 2$ and $\depth(B_{s, d}, u) = 0$, in which case $W_0(s, d, \mathsf{zero}) \cdot u = sdu = b$;
+  \item $\psi(b) := \bigl((s, d, \mathsf{pos}(r, e_0)),\, w_{s, d, r}(t)\bigr)$ if $u \ge 2$ and $r := \depth(B_{s, d}, u) \ge 1$, where $t$ is the unique index with $a_{s, d, r}(t) = u$ and $e_0 := e_{s, d, r}(t) \ge r$; by Theorem~\ref{thm:greedy}(ii),
+  \[
+    W_0\bigl(s, d, \mathsf{pos}(r, e_0)\bigr)\,w_{s, d, r}(t) = sd \cdot 5^{e_0} w_{s, d, r}(t) \le sd\,a_{s, d, r}(t) = sdu = b.
+  \]
+\end{itemize}
+Finally, $\psi$ is injective: if $\psi(b_1) = \psi(b_2) = \bigl((s, d, \eta), z\bigr)$, then $s(b_1) = s(b_2) = s$, $d(b_1) = d(b_2) = d$, and we recover $u(b_1) = u(b_2)$ in each of the three cases ($1$ if $\eta = \mathsf{unit}$; $z$ if $\eta = \mathsf{zero}$; and $a_{s, d, r}(t)$ if $\eta = \mathsf{pos}(r, e_0)$, since $w_{s, d, r}$ is injective by Theorem~\ref{thm:greedy}(i)), whence $b_1 = sdu(b_1) = sdu(b_2) = b_2$.
+\end{proof}
+
+Crucially, because $d$ is squarefull and the multiplicities $|\{r : 1 \le r \le e\}| = e$ grow only linearly against the exponential weights $5^e$, the sum $\sum_{i \in I_0} W_0(i)^{-\theta}$ converges for every exponent $\theta \in (\frac{1}{2}, 1)$. Choosing $\theta = \frac{3}{4}$ allows a short, self-contained evaluation using only rational geometric series and telescoping sums.
+
+\begin{lemma}[Uniform $(-3/4)$-moment bound on $(I_0, W_0)$]\label{lem:weight-sum}
+\formalref{\leandecl{Erdos892.smooth23\_eq}{1197}, \leandecl{Erdos892.rough5\_sqfull\_decomp}{1214}, \leandecl{Erdos892.sum\_arith\_geom\_id}{1269}, \leandecl{Erdos892.sum\_W{\textsubscript{0}}\_rpow\_le}{1282}}
+For every finite subset $F \subset I_0$,
+\[
+  \sum_{i \in F} W_0(i)^{-3/4} \le 35.
+\]
+\end{lemma}
+
+\begin{proof}
+To each $i = (s, d, \eta) \in I_0$ we associate a quintuple $\kappa(i) = (a_2, a_3, x, y, \eta) \in \N^4 \times \Tag$ as follows. First, set $a_2 := v_2(s)$ and $a_3 := v_3(s)$, so $s = 2^{a_2}3^{a_3}$. Second, since $d$ is $5$-rough squarefull, every $p \in \pf(d)$ satisfies $p \ge 5$ and $v_p(d) \ge 2$; setting
+\[
+  y := \prod_{\substack{p \in \pf(d) \\ v_p(d) \text{ odd}}} p,
+  \qquad
+  x := \prod_{p \in \pf(d)} p^{(v_p(d) - \delta_p)/2},
+  \qquad
+  \delta_p := \begin{cases} 3 & \text{if } v_p(d) \text{ is odd,} \\ 0 & \text{if } v_p(d) \text{ is even,} \end{cases}
+\]
+we have $v_p(d) \ge 3$ whenever $v_p(d)$ is odd, so $d = x^2 y^3$, and each of $x$ and $y$ lies in $\{1\} \cup [5, \infty)$ (as any prime divisor of $x$ or $y$ divides $d$ and is therefore at least $5$). Since $(a_2, a_3, x, y, \eta)$ uniquely determines $s = 2^{a_2}3^{a_3}$, $d = x^2 y^3$, and $\eta$, the map $\kappa$ is injective, and
+\[
+  W_0(i)^{-3/4} = \bigl(2^{-3/4}\bigr)^{a_2}\bigl(3^{-3/4}\bigr)^{a_3}\,x^{-3/2}\,y^{-9/4}\,\wt(\eta)^{-3/4}.
+\]
+
+Choose an integer $N \ge 5$ bounding above every $a_2, a_3, x, y$ (and every $e$ when $\eta = \mathsf{pos}(r, e)$) among $\kappa(i)$ for $i \in F$. Putting $X_N := \{1\} \cup \{5, 6, \dots, N\}$ and $\Tag_N := \{\mathsf{unit}, \mathsf{zero}\} \sqcup \{\mathsf{pos}(r, e) : 1 \le r \le e \le N\}$, nonnegativity and injectivity of $\kappa$ yield $\sum_{i \in F} W_0(i)^{-3/4} \le S_2 S_3 S_x S_y S_{\mathrm{tag}}$, where:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em,itemsep=3pt]
+  \item $S_2 := \sum_{a=0}^N (2^{-3/4})^a < \frac{5}{2}$, since $(2^{-3/4})^4 = \frac{1}{8} < \frac{81}{625} = (\frac{3}{5})^4$ gives $2^{-3/4} < \frac{3}{5}$ and $\sum_{a=0}^N (\frac{3}{5})^a < (1 - \frac{3}{5})^{-1} = \frac{5}{2}$.
+  \item $S_3 := \sum_{b=0}^N (3^{-3/4})^b < 2$, since $(3^{-3/4})^4 = \frac{1}{27} < \frac{1}{16} = (\frac{1}{2})^4$ gives $3^{-3/4} < \frac{1}{2}$ and $\sum_{b=0}^N (\frac{1}{2})^b < (1 - \frac{1}{2})^{-1} = 2$.
+  \item $S_x := 1 + \sum_{x=5}^N x^{-3/2} < 2$: for every $x \ge 5$, $\sqrt{x - 1}(\sqrt{x} + \sqrt{x - 1}) < 2x$, hence
+  \[
+    x^{-3/2} < \frac{2}{\sqrt{x - 1}\sqrt{x}(\sqrt{x} + \sqrt{x - 1})} = 2\left(\frac{1}{\sqrt{x - 1}} - \frac{1}{\sqrt{x}}\right),
+  \]
+  and telescoping gives $\sum_{x=5}^N x^{-3/2} < 2\bigl(\frac{1}{\sqrt{4}} - \frac{1}{\sqrt{N}}\bigr) < 1$.
+  \item $S_y := 1 + \sum_{y=5}^N y^{-9/4} < \frac{5}{4}$: for every $y \ge 5$, $y^{-9/4} \le y^{-2} < \frac{1}{y(y - 1)} = \frac{1}{y - 1} - \frac{1}{y}$, and telescoping gives $\sum_{y=5}^N y^{-9/4} < \frac{1}{4} - \frac{1}{N} < \frac{1}{4}$.
+  \item $S_{\mathrm{tag}} := 1 + 1 + \sum_{e=1}^N e(5^{-3/4})^e < \frac{11}{4}$: we have $(5^{-3/4})^4 = \frac{1}{125} < \frac{1}{81} = (\frac{1}{3})^4$, so $5^{-3/4} < \frac{1}{3}$, and the polynomial identity $(1 - t)^2\sum_{e=1}^N e t^e = t - t^{N+1}\bigl(1 + N(1 - t)\bigr)$ at $t = \frac{1}{3}$ yields $\sum_{e=1}^N e(\frac{1}{3})^e < \frac{1/3}{(2/3)^2} = \frac{3}{4}$.
+\end{enumerate}
+Multiplying these five bounds gives
+\[
+  \sum_{i \in F} W_0(i)^{-3/4}
+  < \frac{5}{2} \cdot 2 \cdot 2 \cdot \frac{5}{4} \cdot \frac{11}{4}
+  = \frac{275}{8}
+  = 34.375 < 35. \qedhere
+\]
+\end{proof}
+
+\section{Elementary Chebyshev Lower Bound on Primes in \texorpdfstring{$(n, 16n]$}{(n, 16n]}}\label{sec:chebyshev}
+
+For $x \in \N$, write $\pi(x) := |\{p \in \{1, \dots, x\} : p \text{ is prime}\}|$. We establish an explicit Chebyshev-type lower bound on $\pi(16n) - \pi(n)$ for all $n \ge 1024$ using only elementary properties of binomial coefficients and the standard inequality $1 + u \le e^u$ ($u \in \R$), equivalently $\log t \le t - 1$ ($t > 0$).
+
+\begin{lemma}[Rational bounds on $\log 2$ and primorial inequality]\label{lem:log2-prim}
+\formalref{\leandecl{Erdos892.log\_two\_bounds}{1601}}
+We have $\frac{35}{52} < \log 2 < \frac{4}{5}$, and $\prod_{p \le x} p \le 4^x$ for every integer $x \ge 0$ \textup{(}product over primes $p \le x$\textup{)}.
+\end{lemma}
+
+\begin{proof}
+Applying $1 + u \le e^u$ at $u = -\frac{1}{28}$ yields $e^{1/28} \le \frac{28}{27}$, so $e^{35/52} < e^{19/28} \le (\frac{28}{27})^{19} < 2$ (as $28^{19} < 2 \cdot 27^{19}$), giving $\log 2 > \frac{35}{52}$. In the other direction, $2 < (\frac{6}{5})^4 = \frac{1296}{625}$ gives $2^{1/4} < \frac{6}{5}$, whence $\log 2 = 4\log(2^{1/4}) \le 4(2^{1/4} - 1) < \frac{4}{5}$.
+
+For the primorial bound (standard in Mathlib as \lcode{Nat.primorial\_le\_4\_pow}), induct strongly on $x$: the cases $x \in \{0, 1, 2\}$ hold trivially; for even $x = 2m \ge 4$, $2m$ is composite so $\prod_{p \le 2m} p = \prod_{p \le 2m - 1} p \le 4^{2m - 1} < 4^{2m}$; for odd $x = 2m + 1 \ge 3$, every prime $p \in [m + 2, 2m + 1]$ divides $\binom{2m + 1}{m + 1}$, while $\binom{2m + 1}{m} = \binom{2m + 1}{m + 1}$ occur as two distinct summands in $(1 + 1)^{2m + 1} = 2 \cdot 4^m$, so $\prod_{m + 2 \le p \le 2m + 1} p \le \binom{2m + 1}{m + 1} \le 4^m$ and multiplying by $\prod_{p \le m + 1} p \le 4^{m + 1}$ yields $4^{2m + 1}$.
+\end{proof}
+
+\begin{lemma}[Two-sided Chebyshev bounds on $\pi(x)$]\label{lem:pi-bounds}
+\formalref{\leandecl{Erdos892.piFin\_le}{1607}, \leandecl{Erdos892.piFin\_two\_mul\_ge}{1664}}
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item For every integer $n \ge 4$, $\pi(n) \le \sqrt{n} + \dfrac{4\log 2}{\log n}\,n$.
+  \item For every integer $m \ge 2$, $\pi(2m) \ge \dfrac{2m\log 2}{\log(2m)} - 2$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), put $k := \lfloor\sqrt{n}\rfloor$, so at most $k \le \sqrt{n}$ primes lie in $\{1, \dots, k\}$. Letting $P_2$ be the set of primes in $\{k + 1, \dots, n\}$, every $p \in P_2$ satisfies $p > \sqrt{n}$, so Lemma~\ref{lem:log2-prim} gives $n^{|P_2|/2} \le \prod_{p \in P_2} p \le 4^n$. Taking logarithms and dividing by $\frac{1}{2}\log n > 0$ yields $|P_2| \le \frac{4\log 2}{\log n}\,n$, hence $\pi(n) \le k + |P_2| \le \sqrt{n} + \frac{4\log 2}{\log n}\,n$.
+
+For~(ii), put $B := \binom{2m}{m} \ge 1$. Since $\binom{2m}{j} \le B$ for all $0 \le j \le 2m$, we have $4^m = \sum_{j=0}^{2m} \binom{2m}{j} \le (2m + 1)B \le (2m)^2 B$ (as $4m^2 > 2m + 1$ for $m \ge 2$). On the other hand, every prime $p \in \pf(B)$ satisfies $p \le 2m$, and by Legendre's formula with $r := \lfloor\log_p(2m)\rfloor$,
+\[
+  v_p(B) = \sum_{j = 1}^{r} \Bigl(\bigl\lfloor 2m/p^j\bigr\rfloor - 2\bigl\lfloor m/p^j\bigr\rfloor\Bigr) \le r,
+\]
+so $p^{v_p(B)} \le p^r \le 2m$. Multiplying over $p \in \pf(B)$ gives $B \le (2m)^{|\pf(B)|} \le (2m)^{\pi(2m)}$, whence $4^m \le (2m)^{\pi(2m) + 2}$. Taking logarithms and dividing by $\log(2m) > 0$ proves~(ii).
+\end{proof}
+
+\begin{lemma}[{Explicit prime supply in $(n, 16n]$}]\label{lem:chebyshev}
+\formalref{\leandecl{Erdos892.card\_primes\_Ioc\_ge}{1718}}
+For every integer $n \ge 1024$, the set of primes in $(n, 16n]$ has cardinality
+\[
+  \pi(16n) - \pi(n) \ge \frac{4n}{\log(16n)}.
+\]
+\end{lemma}
+
+\begin{proof}
+Applying Lemma~\ref{lem:pi-bounds}(ii) with $m = 8n$ and Lemma~\ref{lem:pi-bounds}(i) to $n$ gives
+\[
+  \pi(16n) - \pi(n) \ge \frac{16n\log 2}{\log(16n)} - \frac{4n\log 2}{\log n} - \bigl(2 + \sqrt{n}\bigr).
+\]
+Since $n \ge 1024 = 2^{10}$, we have $n^2 \ge 2^{20} = 16^5$, so $(16n)^5 \le n^7$ and therefore $\log(16n) \le \frac{7}{5}\log n$. Together with $\log 2 > \frac{35}{52}$ from Lemma~\ref{lem:log2-prim}, this bounds the main term below by
+\[
+  \left(16 - 4 \cdot \frac{7}{5}\right)(\log 2)\frac{n}{\log(16n)}
+  = \frac{52}{5}(\log 2)\frac{n}{\log(16n)}
+  \ge \frac{7n}{\log(16n)}.
+\]
+For the error term, put $t := (16n)^{1/4} = 2n^{1/4}$; since $\log t \le t$ and $n^{1/4} \ge 1024^{1/4} > 4$, we have $\log(16n) = 4\log t \le 8n^{1/4} \le 2\sqrt{n}$. As $\sqrt{n} \ge 32$, we also have $2 + \sqrt{n} \le \frac{17}{16}\sqrt{n}$, so $(2 + \sqrt{n})\log(16n) \le \frac{17}{8}n \le 3n$, i.e., $2 + \sqrt{n} \le \frac{3n}{\log(16n)}$. Subtracting yields $\pi(16n) - \pi(n) \ge \frac{4n}{\log(16n)}$.
+\end{proof}
+
+\section{One-Step Squarefree Prime-Tag Synthesis}\label{sec:synthesis}
+
+We now merge an arbitrary $(I_0, W_0)$-indexed family $(M_i)_{i \in I_0}$ of squarefree positive primitive sets into a single primitive set while inflating each element $m \in M_i$ by at most $16{,}384\,W_0(i)$. Set
+\[
+  Z_0 := 35, \qquad M := 1024 = 2^{10}, \qquad C := 16M = 16{,}384 = 2^{14}.
+\]
+The constants $M$ and $C$ are chosen so that the two elementary calibration inequalities below hold simultaneously: the first keeps the Euler-product amplification of collision-absorption tags bounded by a factor of $2$, while the second ensures that the prime window $(Mw, Cw]$ always outnumbers all tags of weight up to $w$.
+
+\begin{lemma}[Calibration inequalities]\label{lem:calib}
+\formalref{\leandecl{Erdos892.calibration\_one}{1829}, \leandecl{Erdos892.calibration\_two}{1842}}
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $70 \cdot 1024^{-3/4} \le \log 2$.
+  \item For every integer $w \ge 1$, $70\,w^{3/4} < \dfrac{4 \cdot 1024\,w}{\log(16{,}384\,w)}$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For~(i), $1024^{3/4} = 2^{15/2} = 128\sqrt{2}$, and $\sqrt{2} > \frac{7}{5}$ (since $49 < 50$), so Lemma~\ref{lem:log2-prim} gives
+\[
+  70 \cdot 1024^{-3/4}
+  = \frac{70}{128\sqrt{2}}
+  < \frac{70}{128}\cdot\frac{5}{7}
+  = \frac{25}{64}
+  < \frac{35}{52}
+  < \log 2.
+\]
+For~(ii), fix $w \ge 1$. Using $\log 2 < \frac{4}{5}$ (Lemma~\ref{lem:log2-prim}), $\log(w^{1/4}) \le w^{1/4} - 1$, and $w^{1/4} \ge 1$,
+\[
+  \log(16{,}384\,w)
+  = 14\log 2 + 4\log(w^{1/4})
+  < \frac{56}{5} + 4w^{1/4} - 4
+  < 8 + 4w^{1/4}
+  \le 12\,w^{1/4}.
+\]
+Thus $70\log(16{,}384\,w) < 840\,w^{1/4} < 4096\,w^{1/4}$, and multiplying by $w^{3/4}/\log(16{,}384\,w) > 0$ gives~(ii).
+\end{proof}
+
+\begin{theorem}[Universal recursive prime-tag table]\label{thm:tag-table}
+\formalref{\leandecl{Erdos892.tagLevel\_invariant}{2128}, \leandecl{Erdos892.tagPrime\_spec}{2435}, \leandecl{Erdos892.tagPrime\_inj}{2446}, \leandecl{Erdos892.validTag\_base}{2456}, \leandecl{Erdos892.validTag\_step}{2477}}
+By strong recursion on $w \ge 1$, there exists a sequence of finite sets $(T_w)_{w \ge 1}$ and maps $q_w : T_w \to \N$ defined as follows: writing $T_{<w} := \bigsqcup_{u = 1}^{w - 1} T_u$ and $q_{<w}(u, \alpha) := q_u(\alpha)$, let
+\begin{equation}\label{eq:Tw-def}
+\begin{aligned}
+  T_w :=\;& \bigl\{\mathsf{base}(i) : i \in I_0,\, W_0(i) = w\bigr\} \\
+  &\sqcup \biggl\{\mathsf{step}(i, S) : i \in I_0,\; \emptyset \neq S \subseteq T_{<w},\; W_0(i)\prod_{\gamma \in S} q_{<w}(\gamma) = w\biggr\}.
+\end{aligned}
+\end{equation}
+For every integer $w \ge 1$:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $T_w$ is finite, and $S(w) := \sum_{u = 1}^{w} |T_u|\,u^{-3/4} \le 2Z_0 = 70$;
+  \item letting $P_w$ be the set of primes in $(1024w, 16{,}384w]$ and $\mathrm{Used}_w := \{q_{<w}(\gamma) : \gamma \in T_{<w}\}$, we have $|T_w| < |P_w \setminus \mathrm{Used}_w|$, and $q_w : T_w \hookrightarrow P_w \setminus \mathrm{Used}_w$ is injective.
+\end{enumerate}
+Consequently, on the global tag set $T := \bigsqcup_{w \ge 1} T_w$, the map $q : T \to \N$ defined by $q(w, \alpha) := q_w(\alpha)$ is globally injective, and every tag $\tau = (w, \alpha) \in T$ of weight $\wt(\tau) := w$ has $q(\tau)$ prime with
+\[
+  1024\,w < q(\tau) \le 16{,}384\,w.
+\]
+\end{theorem}
+
+\begin{proof}
+We proceed by strong induction on $w \ge 0$ (with $S(0) := 0 \le 70$ and~(ii) vacuous at $w = 0$). Fix $w \ge 1$ and assume that $S(w - 1) \le 70$ and that for every $1 \le u \le w - 1$, $T_u$ is finite and $q_u$ injects $T_u$ into $P_u \setminus \mathrm{Used}_u$. In particular, $T_{<w}$ is finite, and every $\gamma = (u, \alpha) \in T_{<w}$ satisfies $q_{<w}(\gamma) > 1024 u \ge 1024$.
+
+\medskip
+\noindent\emph{Finiteness of $T_w$.}
+The set $\{i \in I_0 : W_0(i) = w\}$ is finite by Lemma~\ref{lem:compress}(i). Moreover, for each of the finitely many nonempty subsets $S \subseteq T_{<w}$, the product $d_S := \prod_{\gamma \in S} q_{<w}(\gamma)$ is positive, and any $i \in I_0$ with $W_0(i)\,d_S = w$ lies in the finite fiber $\{i \in I_0 : W_0(i) = w/d_S\}$ (when $d_S \mid w$). Thus $T_w$ is finite.
+
+\medskip
+\noindent\emph{Inductive moment bound $S(w) \le 70$.}
+Notice that $|T_w|$, and hence $S(w)$, depends only on $q_1, \dots, q_{w - 1}$ and not on $q_w$. Put $\mathrm{All}_w := \bigsqcup_{u = 1}^{w} T_u$, so $S(w) = \sum_{(u, \alpha) \in \mathrm{All}_w} u^{-3/4}$. Define a decoding map $\sigma \mapsto (i_\sigma, S_\sigma)$ from $\mathrm{All}_w$ to $I_0 \times \cP(T_{<w})$ by sending $(u, \mathsf{base}(i)) \mapsto (i, \emptyset)$ and $(u, \mathsf{step}(i, S)) \mapsto (i, S)$ (viewing $S \subseteq T_{<u} \subseteq T_{<w}$, which preserves $q_{<w}|_{T_{<u}} = q_{<u}$). By~\eqref{eq:Tw-def}, every $\sigma = (u, \alpha) \in \mathrm{All}_w$ satisfies
+\[
+  u = W_0(i_\sigma) \prod_{\gamma \in S_\sigma} q_{<w}(\gamma),
+\]
+with $S_\sigma = \emptyset$ if and only if $\alpha$ is a base tag. Consequently, $\sigma \mapsto (i_\sigma, S_\sigma)$ is injective (from $(i_\sigma, S_\sigma)$ one recovers $u$, whether $\alpha$ is $\mathsf{base}$ or $\mathsf{step}$, and the tag itself). Letting $F_w := \{i_\sigma : \sigma \in \mathrm{All}_w\}$, which is a finite subset of $I_0$, we obtain by nonnegativity and expanding the finite product that
+\[
+  S(w) = \sum_{\sigma \in \mathrm{All}_w} W_0(i_\sigma)^{-3/4} \prod_{\gamma \in S_\sigma} q_{<w}(\gamma)^{-3/4}
+  \le \biggl(\sum_{i \in F_w} W_0(i)^{-3/4}\biggr) \prod_{\gamma \in T_{<w}} \bigl(1 + q_{<w}(\gamma)^{-3/4}\bigr).
+\]
+The first factor is at most $Z_0 = 35$ by Lemma~\ref{lem:weight-sum}. For the second factor, using $1 + t \le e^t$ and $q_{<w}(u, \alpha) > 1024 u$, together with the induction hypothesis $S(w - 1) \le 70$ and Lemma~\ref{lem:calib}(i),
+\begin{align*}
+  \prod_{\gamma \in T_{<w}} \bigl(1 + q_{<w}(\gamma)^{-3/4}\bigr)
+  &\le \exp\!\biggl(\sum_{\gamma \in T_{<w}} q_{<w}(\gamma)^{-3/4}\biggr) \\
+  &\le \exp\!\biggl(1024^{-3/4} \sum_{u = 1}^{w - 1} |T_u|\,u^{-3/4}\biggr)
+   = \exp\bigl(1024^{-3/4}\,S(w - 1)\bigr) \le 2.
+\end{align*}
+Hence $S(w) \le 35 \cdot 2 = 70$, establishing~(i).
+
+\medskip
+\noindent\emph{Existence of $q_w$.}
+Since $1 \le w^{3/4} u^{-3/4}$ for all $1 \le u \le w$, part~(i) implies
+\[
+  |T_{<w}| + |T_w| = \sum_{u = 1}^{w} |T_u| \le w^{3/4}\,S(w) \le 70\,w^{3/4}.
+\]
+Applying Lemma~\ref{lem:calib}(ii) and Lemma~\ref{lem:chebyshev} with $n = 1024 w \ge 1024$ (so $16n = 16{,}384 w$),
+\[
+  |T_{<w}| + |T_w| \le 70\,w^{3/4} < \frac{4 \cdot 1024\,w}{\log(16{,}384\,w)} \le |P_w|.
+\]
+Because $|\mathrm{Used}_w| \le |T_{<w}|$, it follows that $|P_w \setminus \mathrm{Used}_w| \ge |P_w| - |T_{<w}| > |T_w|$, so we may choose an injection $q_w : T_w \hookrightarrow P_w \setminus \mathrm{Used}_w$, completing the induction step.
+
+Finally, $q$ is globally injective on $T$: if $q(w_1, \alpha_1) = q(w_2, \alpha_2)$, then neither $w_1 < w_2$ nor $w_2 < w_1$ is possible (since $q_{w_2}(\alpha_2) \notin \mathrm{Used}_{w_2}$ and symmetrically), so $w_1 = w_2$ and hence $\alpha_1 = \alpha_2$ by injectivity of $q_{w_1}$.
+\end{proof}
+
+\begin{theorem}[One-step prime-tag synthesis on squarefree primitive families]\label{thm:synthesis}
+\formalref{\leandecl{Erdos892.prime\_tag\_synthesis}{2547}}
+Let $(M_i)_{i \in I_0}$ be any family of subsets of $\N$ such that, for every $i \in I_0$, $M_i$ is primitive and consists of squarefree positive integers. Then there exists a map $\Phi : \bigsqcup_{i \in I_0} M_i \to \N$ such that:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $2 \le \Phi(i, m) \le 16{,}384\,W_0(i)\,m$ for every $i \in I_0$ and $m \in M_i$;
+  \item $\Phi(i, m) \mid \Phi(i', m')$ implies $(i, m) = (i', m')$ for all $(i, m), (i', m') \in \bigsqcup_{i \in I_0} M_i$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Fix the global tag set $T = \bigsqcup_{w \ge 1} T_w$ and prime injection $q : T \to \N$ from Theorem~\ref{thm:tag-table}. Given $(i, m) \in \bigsqcup_{i \in I_0} M_i$ (so $m \ge 1$ is squarefree), set
+\[
+  S(m) := \{\tau \in T : q(\tau) \mid m\}.
+\]
+Since $q$ is injective and maps $S(m)$ into the finite set $\pf(m)$, the set $S(m)$ is finite, and the primes $\{q(\tau) : \tau \in S(m)\}$ are pairwise distinct divisors of $m$. Thus their product $D(m) := \prod_{\tau \in S(m)} q(\tau) \ge 1$ divides $m$, so $m = D(m)\,m_1$ with $m_1 := m/D(m) \ge 1$. Moreover, $m_1$ is free of \emph{all} tag primes: if $q(\sigma) \mid m_1$ for some $\sigma \in T$, then $q(\sigma) \mid m$, hence $\sigma \in S(m)$ and $q(\sigma) \mid D(m)$, which yields $q(\sigma)^2 \mid D(m)\,m_1 = m$, contradicting squarefreeness of $m$.
+
+Put $w := W_0(i)\,D(m) \ge 1$ and assign a tag $\tau(i, m) \in T_w$ as follows:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+  \item if $S(m) = \emptyset$, then $D(m) = 1$, $w = W_0(i)$, and we set $\tau(i, m) := \bigl(w, \mathsf{base}(i)\bigr) \in T_w$;
+  \item if $S(m) \neq \emptyset$, then every $\gamma \in S(m)$ satisfies $\wt(\gamma) < 1024\,\wt(\gamma) < q(\gamma) \le D(m) \le w$, so $S(m) \subseteq T_{<w}$ and $W_0(i)\prod_{\gamma \in S(m)} q(\gamma) = W_0(i)\,D(m) = w$, allowing us to set $\tau(i, m) := \bigl(w, \mathsf{step}(i, S(m))\bigr) \in T_w$.
+\end{itemize}
+Define $\Phi(i, m) := q(\tau(i, m))\,m_1$.
+
+To verify~(i), Theorem~\ref{thm:tag-table} gives $1024\,w < q(\tau(i, m)) \le 16{,}384\,w$. Since $w \ge 1$ and $m_1 \ge 1$, we have $\Phi(i, m) \ge 1025 \ge 2$ and
+\[
+  \Phi(i, m) = q\bigl(\tau(i, m)\bigr)\,m_1 \le \bigl(16{,}384\,W_0(i)\,D(m)\bigr)\,m_1 = 16{,}384\,W_0(i)\,m.
+\]
+
+To verify~(ii), suppose $\Phi(i, m) \mid \Phi(i', m')$, that is, $q(\tau(i, m))\,m_1 \mid q(\tau(i', m'))\,m'_1$. By Euclid's lemma, the prime $q(\tau(i, m))$ divides either $q(\tau(i', m'))$ or $m'_1$. Since $m'_1$ is divisible by no tag prime, $q(\tau(i, m)) \mid q(\tau(i', m'))$; as both are prime, they are equal, and global injectivity of $q$ yields $\tau(i, m) = \tau(i', m')$. By disjointness and injectivity of the $\mathsf{base}$ and $\mathsf{step}$ constructors in~\eqref{eq:Tw-def}, it follows in both cases that $i = i'$ and $S(m) = S(m')$, whence $D(m) = D(m')$. Cancelling $q(\tau(i, m)) = q(\tau(i', m')) > 0$ leaves $m_1 \mid m'_1$, and multiplying by $D(m) = D(m')$ yields $m \mid m'$. Since both $m$ and $m'$ lie in the primitive set $M_i$, we conclude that $m = m'$ and $(i, m) = (i', m')$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:finite}]
+Given any finite meet-free set $B \subset \N_{\ge 1}$, apply Lemma~\ref{lem:compress}(ii) to obtain $(M_i)_{i \in I_0}$ and $\psi : B \hookrightarrow \bigsqcup_{i \in I_0} M_i$, and compose with $\Phi$ from Theorem~\ref{thm:synthesis} to define $\varphi(b) := \Phi(\psi(b))$. For every $b \in B$, writing $\psi(b) = (i, z)$ gives $2 \le \varphi(b) \le 16{,}384\,W_0(i)\,z \le 16{,}384\,b$; and if $\varphi(b_1) \mid \varphi(b_2)$, then $\psi(b_1) = \psi(b_2)$ by Theorem~\ref{thm:synthesis}(ii), so $b_1 = b_2$ by injectivity of $\psi$.
+\end{proof}
+
+\section{Sorting, Compactness, and Proofs of the Main Results}\label{sec:compactness}
+
+Notice that the map $\varphi : B \to \N$ of Theorem~\ref{thm:finite} need not be order-preserving. However, re-sorting its image in strictly increasing order automatically preserves the pointwise upper bound, and because each coordinate then lives in the fixed finite interval $\{2, \dots, 16{,}384\,b_k\}$, a standard diagonal pigeonhole argument passes from finite prefixes to an infinite primitive sequence.
+
+\begin{lemma}[Sorted finite approximations]\label{lem:sorted}
+\formalref{\leandecl{Erdos892.sorted\_finite\_approx}{2683}}
+Let $1 \le b_0 < b_1 < \cdots$ be a strictly increasing sequence of positive integers satisfying $\gcd(b_i, b_j) \neq b_k$ whenever $b_i \nmid b_j$ and $b_j \nmid b_i$. For every integer $N \ge 0$, there exists a strictly increasing finite sequence $a^{(N)}_0 < a^{(N)}_1 < \cdots < a^{(N)}_{N - 1}$ such that:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.4em,itemsep=2pt]
+  \item $2 \le a^{(N)}_k \le 16{,}384\,b_k$ for all $0 \le k < N$; and
+  \item $a^{(N)}_i \nmid a^{(N)}_j$ for all $0 \le i, j < N$ with $i \neq j$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+The finite prefix set $B_N := \{b_0, \dots, b_{N - 1}\} \subset \N_{\ge 1}$ has cardinality $N$ and is meet-free (since no $\gcd(b_i, b_j)$ with $b_i \nmid b_j$ and $b_j \nmid b_i$ appears anywhere in $(b_n)$, hence not in $B_N$). Applying Theorem~\ref{thm:finite} to $B_N$ gives $\varphi_N : B_N \to \N$ whose image $A_N := \varphi_N(B_N)$ is a primitive set of cardinality $N$ contained in $\N_{\ge 2}$. Enumerate $A_N$ in strictly increasing order as $a^{(N)}_0 < a^{(N)}_1 < \cdots < a^{(N)}_{N - 1}$. Primitivity~(ii) and $a^{(N)}_k \ge 2$ hold immediately. For the upper bound in~(i), fix $0 \le k < N$: the $k + 1$ distinct elements $\varphi_N(b_0), \dots, \varphi_N(b_k) \in A_N$ all satisfy $\varphi_N(b_r) \le 16{,}384\,b_r \le 16{,}384\,b_k$, so $|\{z \in A_N : z \le 16{,}384\,b_k\}| \ge k + 1$, and therefore the $(k + 1)$-st smallest element $a^{(N)}_k$ of $A_N$ satisfies $a^{(N)}_k \le 16{,}384\,b_k$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+For each integer $N \ge 0$, choose a finite tuple $(a^{(N)}_0, \dots, a^{(N)}_{N - 1})$ as in Lemma~\ref{lem:sorted}. We construct recursively a decreasing chain of infinite subsets $\N = S_0 \supseteq S_1 \supseteq S_2 \supseteq \cdots$ and integers $a_0, a_1, \dots$ as follows. Given an infinite set $S_k \subseteq \N$, the cofinite subset $S'_k := \{N \in S_k : N > k\}$ is still infinite, and the map $N \mapsto a^{(N)}_k$ takes $S'_k$ into the finite interval $J_k := \{2, 3, \dots, 16{,}384\,b_k\}$. By the pigeonhole principle (\leandecl{Erdos892.exists\_infinite\_fiber}{2762}), there exists $a_k \in J_k$ such that the fiber
+\[
+  S_{k + 1} := \bigl\{N \in S'_k : a^{(N)}_k = a_k\bigr\}
+\]
+is infinite.
+
+By construction, $2 \le a_k \le 16{,}384\,b_k$ for every $k \ge 0$, and for every $m \ge 0$ and $N \in S_{m + 1}$ we have $N > m$ and $a^{(N)}_k = a_k$ for all $0 \le k \le m$ (since $S_{m + 1} \subseteq S_{k + 1}$). Consequently:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]
+  \item if $0 \le i < j$, choosing any $N \in S_{j + 1}$ gives $a_i = a^{(N)}_i < a^{(N)}_j = a_j$, so $(a_n)$ is strictly increasing;
+  \item if $i \neq j$, setting $m := \max(i, j)$ and choosing any $N \in S_{m + 1}$ gives $a_i = a^{(N)}_i \nmid a^{(N)}_j = a_j$ by Lemma~\ref{lem:sorted}(ii), so $(a_n)$ is primitive.
+\end{itemize}
+Finally, as $b_n \ge 1$, the inequality $a_n \le 16{,}384\,b_n$ implies $a_n < 16{,}385\,b_n$ for all $n \ge 0$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:equiv}]
+Assume~(i), and suppose $i, j, k$ are pairwise distinct with $\gcd(b_i, b_j) = b_k$. If $b_i \mid b_j$, then $b_k = \gcd(b_i, b_j) = b_i$, contradicting $k \neq i$ by injectivity of $b$; symmetrically $b_j \nmid b_i$, contradicting~(i). Hence~(i) $\implies$ (ii). Conversely, assume~(ii), and suppose $b_i \nmid b_j$, $b_j \nmid b_i$, and $\gcd(b_i, b_j) = b_k$; then $i \neq j$ (as $b_i \nmid b_j$), $i \neq k$ (as $b_k \mid b_j$), and $j \neq k$ (as $b_k \mid b_i$), contradicting~(ii).
+
+Clearly~(ii) $\implies$ (iii). Conversely, assume~(iii), and suppose $i, j, k$ are pairwise distinct with $\gcd(b_i, b_j) = b_k$. By symmetry of $\gcd$, we may assume $i < j$. Then $b_k \mid b_i$, $b_i > 0$, and $b_k \neq b_i$ (as $k \neq i$), so $b_k < b_i$ and hence $k < i < j$ by strict monotonicity of $b$, contradicting~(iii). The final assertion now follows directly from Theorem~\ref{thm:main}.
+\end{proof}
+
+\begin{remark}[Base field and constant optimization]\label{rem:opt}
+Two observations on the proof may be of independent interest.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2em,itemsep=3pt]
+  \item In Lemma~\ref{lem:diag} and Theorem~\ref{thm:greedy}, the field $\F_2$ can equally well be replaced by $\mathbb{Q}$ (or any field) using the signed inclusion--exclusion sum $P_a(x) = \sum_{S \in \cT} (-1)^{\sum_j |S_j|}\1_{u(S) \mid x}$, since $\sum_{A \subsetneq D_j} (-1)^{|A|} = -(-1)^{|D_j|} = \pm 1$ while $\sum_{A \subseteq E} (-1)^{|A|} = 0$ for nonempty $E$; working over $\F_2$ avoids sign bookkeeping altogether. The cutoff prime $p_0 = 5$ in Sections~\ref{sec:greedy}--\ref{sec:weights} can likewise be replaced by any prime $p_0 \ge 2$ (factoring out $\{p < p_0\}$-smooth and $p_0$-rough squarefull parts and partitioning by $p_0$-adic scales); taking $p_0 = 5$ ensures $5^{-3/4} < \frac{1}{3}$ and keeps the moment calculation of Lemma~\ref{lem:weight-sum} minimal.
+  \item The universal constant $C = 16{,}384$ in Theorems~\ref{thm:main} and~\ref{thm:finite} can be reduced substantially within the same framework by using explicit prime-counting bounds on short intervals $(Mw, \lambda Mw]$ with $\lambda$ close to $1$ (in place of $\lambda = 16$ from Lemma~\ref{lem:chebyshev}), tightening the moment bound of Lemma~\ref{lem:weight-sum} and optimizing the cutoff prime $p_0$ and exponent $\theta \in (\frac{1}{2}, 1)$, and allowing $W_0(i) = 1$ base elements (such as the depth-$0$ layer $L_0$ with $s = d = 1$) to remain untagged when free of tag primes. Determining the sharp universal constant $C^*$, however, appears to require new ideas beyond prime tagging.
+\end{enumerate}
+\end{remark}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+All definitions, lemmas, and theorems in this paper have been formalized and verified in the Lean~4 proof assistant against Mathlib (version \texttt{v4.33.1}) in a single self-contained module \texttt{Erdos892.lean} of $2{,}961$ lines ($12$ public declarations---$5$ definitions and $7$ theorems---and $88$ private auxiliary definitions, inductive types, and lemmas). The module uses sixteen standard Mathlib imports:
+\begin{itemize}[leftmargin=2em,itemsep=2pt]\raggedright
+  \item \emph{Public imports:} \lcode{Mathlib.Algebra.Order.Monoid.Unbundled.Basic}, \lcode{Mathlib.Data.Nat.GCD.Basic}, and \lcode{Mathlib.Data.Real.Basic}.
+  \item \emph{Implementation imports:} \lcode{Mathlib.Analysis.Complex.ExponentialBounds}, \lcode{Mathlib.Analysis.SpecialFunctions.Pow.Real}, \lcode{Mathlib.Data.Finset.Sort}, \lcode{Mathlib.Data.Fintype.BigOperators}, \lcode{Mathlib.Data.Nat.Choose.Factorization}, \lcode{Mathlib.Data.Nat.Choose.Sum}, \lcode{Mathlib.Data.Nat.Factorization.Basic}, \lcode{Mathlib.Data.Nat.Pairing}, \lcode{Mathlib.Data.Nat.Squarefree}, \lcode{Mathlib.Data.Set.Finite.Lattice}, \lcode{Mathlib.Data.ZMod.Basic}, \lcode{Mathlib.LinearAlgebra.Dimension.Constructions}, and \lcode{Mathlib.NumberTheory.Primorial}.
+\end{itemize}
+In Section~\ref{sec:synthesis}, to avoid carrying dependent finite types through the strong recursion of Theorem~\ref{thm:tag-table}, the formalization encodes elements of $I_0$, finite sets of tags, and the disjoint-union constructors $\mathsf{base}$ and $\mathsf{step}$ injectively into $\N$ (via \lcode{Nat.pair} and binary subset sums), so each level $T_w$ is simply a \lcode{Finset} of natural numbers (\lcode{Erdos892.Tset}, l.~2066).
+
+The public interface exposes both the exact \emph{Formal Conjectures} formulation~\cite{FC26} of Erd\H{o}s Problem~\#892, Part~ii (\lcode{Erdos892.erdos\_892.parts.ii}, witnessing $a_n < c b_n$ with $c = 16{,}385$) and the sharper uniform theorem (\lcode{Erdos892.erdos\_892\_part2\_uniform}, giving $2 \le a_n \le 16{,}384\,b_n$), together with the real-constant and quasi-primitive variants and the equivalence theorems of Proposition~\ref{prop:equiv}. Table~\ref{tab:lean-decls} lists all twelve public declarations and the principal auxiliary lemmas in \texttt{Erdos892.lean}.
+
+\begin{table}[htbp]
+\centering
+\caption{Public declarations and key auxiliary lemmas in \texttt{Erdos892.lean} (namespace \texttt{Erdos892}).}\label{tab:lean-decls}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lrl@{}}
+\toprule
+Declaration & Line & Role / Paper reference \\
+\midrule
+\texttt{IsPrimitiveSeq} & 52 & Primitive strictly increasing positive sequence \\
+\texttt{HasPrimitiveBelow} & 56 & Existence of primitive $(a_n)$ and $c \in \N$ with $a_n < c b_n$ \\
+\texttt{NoGcdSolution}, \texttt{NoNontrivialGcd} & 61, 66 & No nontrivial solution to $\gcd(b_i, b_j) = b_k$ \\
+\texttt{Erdos892Part2} & 72 & Existence of primitive $(a_n)$ and $C > 0$ with $a_n \le C b_n$ \\
+\midrule
+\texttt{depthLayer\_primitive} & 168 & Primitivity of depth layers $L_r$ (Lemma~\ref{lem:depth}) \\
+\texttt{exists\_mod2\_diag\_indicator} & 199 & Mod-$2$ diagonal indicator on $L_r$ (Lemma~\ref{lem:diag}) \\
+\texttt{greedy\_divisibility\_basis} & 487 & Greedy $\F_2$-basis and $5$-adic partition (Theorem~\ref{thm:greedy}) \\
+\texttt{canonical\_triple} & 882 & Factorization $n = s(n)d(n)u(n)$ (Lemma~\ref{lem:triple}) \\
+\texttt{compress\_meet\_free} & 1030 & Weighted compression into $(I_0, W_0)$ (Lemma~\ref{lem:compress}) \\
+\texttt{sum\_W{\textsubscript{0}}\_rpow\_le} & 1282 & Uniform bound $\sum_{i \in F} W_0(i)^{-3/4} \le 35$ (Lemma~\ref{lem:weight-sum}) \\
+\texttt{card\_primes\_Ioc\_ge} & 1718 & $\pi(16n) - \pi(n) \ge 4n/\log(16n)$ for $n \ge 1024$ (Lemma~\ref{lem:chebyshev}) \\
+\texttt{tagLevel\_invariant} & 2128 & Recursive prime-tag table and $S(w) \le 70$ (Theorem~\ref{thm:tag-table}) \\
+\texttt{prime\_tag\_synthesis} & 2547 & One-step squarefree prime-tag map $\Phi$ (Theorem~\ref{thm:synthesis}) \\
+\texttt{finite\_meet\_free\_to\_primitive} & 2665 & Finite primitive injection with $C = 16{,}384$ (Theorem~\ref{thm:finite}) \\
+\texttt{sorted\_finite\_approx} & 2683 & Sorted prefix majorants $a^{(N)}_k \le 16{,}384\,b_k$ (Lemma~\ref{lem:sorted}) \\
+\midrule
+\texttt{erdos\_892\_part2\_uniform} & 2778 & Uniform $2 \le a_n \le 16{,}384\,b_n$ (Theorem~\ref{thm:main}) \\
+\texttt{erdos\_892.parts.ii} & 2842 & \texttt{HasPrimitiveBelow b} with $c = 16{,}385$ (Theorem~\ref{thm:main}) \\
+\texttt{erdos\_892\_part2} & 2853 & Proof of \texttt{Erdos892Part2} (Theorem~\ref{thm:main}) \\
+\texttt{erdos\_892\_part2\_real} & 2863 & Real-constant formulation $a_n \le C b_n$ (Theorem~\ref{thm:main}) \\
+\texttt{noNontrivialGcd\_iff\_pairwise\_ne} & 2874 & Equivalence (i) $\iff$ (ii) (Proposition~\ref{prop:equiv}) \\
+\texttt{noNontrivialGcd\_iff\_ordered} & 2887 & Equivalence (i) $\iff$ (iii) (Proposition~\ref{prop:equiv}) \\
+\texttt{erdos\_892\_part2\_quasi\_primitive} & 2901 & Uniform bound for quasi-primitive $(b_n)$ (Proposition~\ref{prop:equiv}) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The module compiles under the default heartbeat limit everywhere (no \lcode{maxHeartbeats} overrides) with strict compiler flags (\texttt{autoImplicit = false}, \texttt{relaxedAutoImplicit = false}, \texttt{warningAsError = true}, plus the standard Mathlib linter suite), zero custom axioms, and zero \lcode{native\_decide} calls. Compile-time \texttt{\#guard\_msgs in \#print axioms} checks (lines~2910--2957) verify that all five existence theorems depend exclusively on the three standard classical axioms
+\[
+  \texttt{propext}, \qquad \texttt{Classical.choice}, \qquad \texttt{Quot.sound},
+\]
+whereas the two logical equivalences of Proposition~\ref{prop:equiv} (\lcode{noNontrivialGcd\_iff\_pairwise\_ne} and \lcode{noNontrivialGcd\_iff\_ordered}) depend solely on \texttt{propext} and \texttt{Quot.sound}.
+
+\subsection*{Acknowledgments}
+The discovery of the proof presented in this paper, its formal verification in Lean~4, and the preparation of this manuscript were carried out with the assistance of AI reasoning systems based on large language models. All theorems and lemmas have been verified by the Lean~4 kernel against Mathlib.
+
+\begin{thebibliography}{99}
+
+\bibitem{AKS99}
+R.~Ahlswede, L.~H. Khachatrian, and A.~S\'ark\"ozy, \emph{On the counting function of primitive sets of integers}, J.\ Number Theory \textbf{79} (1999), no.~2, 330--344.
+
+\bibitem{Be35}
+F.~Behrend, \emph{On sequences of numbers not divisible one by another}, J.\ London Math.\ Soc.\ \textbf{10} (1935), no.~1, 42--44.
+
+\bibitem{Blo892}
+T.~F. Bloom, \emph{Erd\H{o}s Problem \#892}, Erd\H{o}s Problems database, \url{https://www.erdosproblems.com/892}.
+
+\bibitem{Er35}
+P.~Erd\H{o}s, \emph{Note on sequences of integers no one of which is divisible by any other}, J.\ London Math.\ Soc.\ \textbf{10} (1935), no.~2, 126--128.
+
+\bibitem{Er80}
+P.~Erd\H{o}s, \emph{A survey of problems in combinatorial number theory}, Ann.\ Discrete Math.\ \textbf{6} (1980), 89--115.
+
+\bibitem{Er98}
+P.~Erd\H{o}s, \emph{Some of my new and almost new problems and results in combinatorial number theory}, in \emph{Number Theory: Diophantine, Computational and Algebraic Aspects} (Eger, 1996; K.~Gy\H{o}ry, A.~Peth\H{o}, and V.~T. S\'os, eds.), Walter de Gruyter, Berlin, 1998, pp.~169--180.
+
+\bibitem{ESS67}
+P.~Erd\H{o}s, A.~S\'ark\"ozy, and E.~Szemer\'edi, \emph{On a theorem of Behrend}, J.\ Austral.\ Math.\ Soc.\ \textbf{7} (1967), no.~1, 9--16.
+
+\bibitem{ESS67b}
+P.~Erd\H{o}s, A.~S\'ark\"ozy, and E.~Szemer\'edi, \emph{The solvability of certain equations in dense sequences of integers}, Dokl.\ Akad.\ Nauk SSSR \textbf{176} (1967), 541--544 (in Russian).
+
+\bibitem{ESS69}
+P.~Erd\H{o}s, A.~S\'ark\"ozy, and E.~Szemer\'edi, \emph{\"Uber Folgen ganzer Zahlen}, in \emph{Abhandlungen aus Zahlentheorie und Analysis. Zur Erinnerung an Edmund Landau (1877--1938)} (P.~Tur\'an, ed.), VEB Deutscher Verlag der Wissenschaften, Berlin, 1969, pp.~77--86.
+
+\bibitem{ESS70}
+P.~Erd\H{o}s, A.~S\'ark\"ozy, and E.~Szemer\'edi, \emph{On divisibility properties of sequences of integers}, in \emph{Number Theory} (Colloq., J\'anos Bolyai Math.\ Soc., Debrecen, 1968), Colloq.\ Math.\ Soc.\ J\'anos Bolyai \textbf{2}, North-Holland, Amsterdam, 1970, pp.~35--49.
+
+\bibitem{EZ93}
+P.~Erd\H{o}s and Z.~Zhang, \emph{Upper bound of $\sum 1/(a_i \log a_i)$ for quasi-primitive sequences}, Comput.\ Math.\ Appl.\ \textbf{26} (1993), no.~3, 1--5.
+
+\bibitem{FC26}
+The Formal Conjectures Authors (M.~Firsching, P.~Lezeau, S.~Mercuri, M.~Z. Horv\'ath, Y.~Dillies, C.~S\"onne, E.~Wieser, F.~Zhang, T.~Hubert, B.~Ag\"uera~y~Arcas, and P.~Kohli), \emph{Formal Conjectures: An open and evolving benchmark for verified discovery in mathematics}, preprint, 2026, \texttt{arXiv:2605.13171}.
+
+\bibitem{La25}
+I.~Laib, \emph{Translated sums on special family of quasi-primitive sequences}, Int.\ J.\ Number Theory \textbf{21} (2025), no.~3, 615--624.
+
+\bibitem{LMR24}
+I.~Laib, M.~Mouli, and N.~Rezzoug, \emph{Translated sums of quasi-primitive sequences}, Period.\ Math.\ Hungar.\ \textbf{89} (2024), no.~1, 129--138.
+
+\bibitem{MP11}
+G.~Martin and C.~Pomerance, \emph{Primitive sets with large counting functions}, Publ.\ Math.\ Debrecen \textbf{79} (2011), no.~3--4, 521--530.
+
+\bibitem{McN20}
+N.~McNew, \emph{Primitive and geometric-progression-free sets without large gaps}, Acta Arith.\ \textbf{192} (2020), no.~1, 95--104.
+
+\bibitem{Sa01}
+A.~S\'ark\"ozy, \emph{Unsolved problems in number theory}, Period.\ Math.\ Hungar.\ \textbf{42} (2001), no.~1--2, 17--35.
+
+\end{thebibliography}
+
+\end{document}
